@@ -22,7 +22,7 @@ jobs:
     name: Dashboards et intégrations Fleet des bases conformes à la prod
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: Performance
+    environment: Performance-planifie
     env:
       ES_URL: ${{ vars.ES_URL }}
       KIBANA_URL: ${{ vars.KIBANA_URL }}

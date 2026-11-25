@@ -9,7 +9,9 @@
 #
 # Prérequis (secret GitHub à configurer) :
 #   SCALINGO_API_TOKEN   token API Scalingo (compte de service dédié si possible),
-#                        porté par l'environnement GitHub « Performance »
+#                        porté par l'environnement GitHub « Performance-planifie »,
+#                        réservé à master : un run planifié n'attend aucune
+#                        validation, celle de « Performance » le bloquerait
 #
 # Cible : apps perf (perf/README.md + Logstash perf), région osc-secnum-fr1.
 # gatling-perf n'est PAS listée : c'est un one-off (`scalingo run`), jamais
@@ -39,7 +41,7 @@ env:
 jobs:
   scale-down:
     runs-on: ubuntu-latest
-    environment: Performance
+    environment: Performance-planifie
     steps:
       - name: Installer le CLI Scalingo
         run: curl -O https://cli-dl.scalingo.com/install.sh && bash install.sh
