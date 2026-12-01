@@ -122,7 +122,15 @@ jobs:
         working-directory: perf
         run: make compile
 
+  approbation:
+    name: Approbation requise
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approbation-performance.yml
+
   tir:
+    needs: approbation
     name: Tir de performance
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

@@ -23,7 +23,14 @@ env:
   SEUIL_SECONDES: 900
 
 jobs:
+  approbation:
+    name: Approbation requise
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approbation-performance.yml
+
   archivage:
+    needs: approbation
     name: Archivage de migration
     runs-on: ubuntu-latest
     environment: Performance

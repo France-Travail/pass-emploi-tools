@@ -49,7 +49,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  approbation:
+    name: Approbation requise
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approbation-performance.yml
+
   load-test:
+    needs: approbation
     name: Test de charge Logstash
     runs-on: ubuntu-latest
     environment: Performance
