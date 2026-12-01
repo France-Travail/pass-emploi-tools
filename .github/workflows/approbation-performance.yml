@@ -26,14 +26,14 @@ jobs:
              | if .type == "Team" then "l'\''équipe \(.reviewer.name)" else "@\(.reviewer.login)" end]
             | join(", ")' 2>/dev/null || true)
           if [ -n "$relecteurs" ]; then
-            qui="un des relecteurs de l'environnement Performance : $relecteurs"
+            qui="d'un des relecteurs de l'environnement Performance : $relecteurs"
           else
-            qui="un des relecteurs de l'environnement Performance (liste dans Settings → Environments → Performance)"
+            qui="d'un des relecteurs de l'environnement Performance (liste dans Settings → Environments → Performance)"
           fi
-          echo "::notice title=Approbation requise::Pour lancer ce workflow depuis GitHub, il faut l'approbation de $qui. Envoie-lui le lien de ce run."
+          echo "::notice title=Approbation requise::Pour lancer ce workflow depuis GitHub, il faut l'approbation $qui. Envoie le lien de ce run à l'un d'eux."
           {
             echo "### Approbation requise"
-            echo "Pour lancer ce workflow depuis GitHub, il faut l'approbation de $qui."
+            echo "Pour lancer ce workflow depuis GitHub, il faut l'approbation $qui."
             echo
-            echo "Envoie-lui le lien de ce run. Il ou elle relit le workflow de la branche, puis clique sur **Review deployments**."
+            echo "Envoie le lien de ce run à l'un d'eux. La personne qui approuve relit le workflow de la branche, puis clique sur **Review deployments**."
           } >> "$GITHUB_STEP_SUMMARY"
