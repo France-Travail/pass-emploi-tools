@@ -1,0 +1,39 @@
+# Appelé en tête des workflows qui utilisent l'environnement « Performance » : ses
+# secrets ne sont remis qu'après l'approbation d'un relecteur, et l'écran d'attente
+# de GitHub ne dit pas à qui la demander. Les relecteurs sont lus dans la
+# configuration de l'environnement, pour que le message suive l'équipe.
+
+name: Approbation de l'environnement Performance
+
+on:
+  workflow_call:
+
+permissions:
+  actions: read
+
+jobs:
+  prevenir:
+    name: Approbation requise
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dire qui peut approuver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          relecteurs=$(gh api "repos/$REPO/environments/Performance" --jq '
+            [.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?
+             | if .type == "Team" then "l'\''équipe \(.reviewer.name)" else "@\(.reviewer.login)" end]
+            | join(", ")' 2>/dev/null || true)
+          if [ -n "$relecteurs" ]; then
+            qui="d'un des relecteurs de l'environnement Performance : $relecteurs"
+          else
+            qui="d'un des relecteurs de l'environnement Performance (liste dans Settings → Environments → Performance)"
+          fi
+          echo "::notice title=Approbation requise::Pour lancer ce workflow depuis GitHub, il faut l'approbation $qui. Envoie le lien de ce run à l'un d'eux."
+          {
+            echo "### Approbation requise"
+            echo "Pour lancer ce workflow depuis GitHub, il faut l'approbation $qui."
+            echo
+            echo "Envoie le lien de ce run à l'un d'eux. La personne qui approuve relit le workflow de la branche, puis clique sur **Review deployments**."
+          } >> "$GITHUB_STEP_SUMMARY"

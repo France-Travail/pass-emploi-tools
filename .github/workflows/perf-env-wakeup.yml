@@ -34,7 +34,14 @@ env:
   APPS_WEB: pass-emploi-connect-perf pass-emploi-api-perf mock-externes-perf pass-emploi-logstash-perf pass-emploi-elastic-agent-perf
 
 jobs:
+  approbation:
+    name: Approbation requise
+    permissions:
+      actions: read
+    uses: ./.github/workflows/approbation-performance.yml
+
   scale-up:
+    needs: approbation
     runs-on: ubuntu-latest
     environment: Performance
     steps:
