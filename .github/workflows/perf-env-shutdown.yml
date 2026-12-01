@@ -9,7 +9,7 @@
 #
 # Prérequis (secret GitHub à configurer) :
 #   SCALINGO_API_TOKEN   token API Scalingo (compte de service dédié si possible),
-#                        porté par l'environnement GitHub « Performance-planifie »,
+#                        porté par l'environnement GitHub « Performance-taches-auto-planifiees »,
 #                        réservé à master : un run planifié n'attend aucune
 #                        validation, celle de « Performance » le bloquerait
 #
@@ -41,7 +41,7 @@ env:
 jobs:
   scale-down:
     runs-on: ubuntu-latest
-    environment: Performance-planifie
+    environment: Performance-taches-auto-planifiees
     steps:
       - name: Installer le CLI Scalingo
         run: curl -O https://cli-dl.scalingo.com/install.sh && bash install.sh

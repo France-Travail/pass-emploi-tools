@@ -63,7 +63,7 @@ Elastic » (son compte doit être collaborateur des apps qui portent les bases) 
 
 La vérification tourne aussi chaque jour dans GitHub Actions
 (`.github/workflows/verification-supervision-bases.yml`, environnement
-`Performance-planifie`, réservé à `master` : secret `ELASTICSEARCH_API_KEY_RESTRICTED_READ_ONLY`, variables
+`Performance-taches-auto-planifiees`, réservé à `master` : secret `ELASTICSEARCH_API_KEY_RESTRICTED_READ_ONLY`, variables
 `ES_URL` et `KIBANA_URL`). Après une poussée, la relancer à la main.
 
 Les intégrations de la stack d'observabilité, elles, restent configurées dans
