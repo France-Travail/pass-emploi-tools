@@ -3,7 +3,7 @@
 Usage :
   python3 -I generer-integrations.py                    génère, sans réseau ni secret
   python3 -I generer-integrations.py pousser --env perf  remplit les repères depuis Scalingo et écrit dans Fleet
-                                                         (SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY)
+                                                         (SCALINGO_API_TOKEN, FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY)
   python3 -I generer-integrations.py verifier --env prod compare Fleet au généré (KIBANA_URL, ES_API_KEY)
 Sources : bases.json (bases à superviser), policies.json, requetes-sql.json, modeles/, integrations/.
 """
@@ -181,8 +181,10 @@ def variables_d_environnement(*noms):
 
 def pousser(env):
     import fleet as fleet_, scalingo as scalingo_
-    token, cle, _ = variables_d_environnement('SCALINGO_API_TOKEN', 'ES_API_KEY', 'KIBANA_URL')
-    SECRETS.update((token, cle))
+    token, token_fleet, cle, _ = variables_d_environnement('SCALINGO_API_TOKEN', 'FLEET_SCALINGO_API_TOKEN', 'ES_API_KEY', 'KIBANA_URL')
+    SECRETS.update((token, token_fleet, cle))
+    if token_fleet == token:
+        sys.exit('FLEET_SCALINGO_API_TOKEN doit être le jeton du compte technique, distinct de SCALINGO_API_TOKEN (jeton du poste)')
     bases, erreurs = bases_de(env, json_de('bases.json')[env])
     if erreurs:
         sys.exit('\n'.join(erreurs))
@@ -193,7 +195,7 @@ def pousser(env):
     except Exception as e:
         dire(f'Scalingo inaccessible : {detail(e)}', erreur=True)
         return 1
-    infos, reperes, reperes_cel = {}, {}, {'CA_EXPIRE_LE': ca_expire_le, 'API_TOKEN': token}
+    infos, reperes, reperes_cel = {}, {}, {'CA_EXPIRE_LE': ca_expire_le, 'API_TOKEN': token_fleet}
     for nom, type_, app in bases:
         try:
             info = plateforme.base(app, 'postgresql' if type_ == 'postgresql' else 'redis')

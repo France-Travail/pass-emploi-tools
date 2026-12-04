@@ -35,7 +35,7 @@ prochaine poussée écrase la modification et « verifier » la signale.
 ```bash
 cd kibana/agents
 python3 -I generer-integrations.py                      # génère generated/<env>/, sans réseau ni secret
-python3 -I generer-integrations.py pousser --env perf   # SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY (écriture Fleet)
+python3 -I generer-integrations.py pousser --env perf   # SCALINGO_API_TOKEN, FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY (écriture Fleet)
 python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY (lecture)
 ```
 
@@ -56,10 +56,16 @@ python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY
   bloc *SSL*, identifiants d'addon, quotas) ne sont pas contrôlées, `verifier`
   ne lisant pas Scalingo ; seule leur présence l'est.
 
-Clés : `SCALINGO_API_TOKEN`, le token Bitwarden « API Token Scalingo pour
-Elastic » (son compte doit être collaborateur des apps qui portent les bases) ;
-`ES_API_KEY`, une clé qui peut écrire dans Fleet (`feature_fleet.all`,
-`feature_fleetv2.all`) pour pousser, en lecture suffit pour vérifier.
+Clés :
+
+- `SCALINGO_API_TOKEN` : le jeton Scalingo **de ton poste**, sur ton compte
+  personnel, qui lit les accès aux bases ;
+- `FLEET_SCALINGO_API_TOKEN` : le jeton `fleet-supervision` du compte technique
+  `pass-emploi-tech` (Bitwarden), que la poussée écrit dans Fleet pour les
+  métriques des bases. Elle refuse de tourner s'il manque ou s'il est égal au
+  jeton du poste : un jeton personnel dans un outil s'arrête avec son compte ;
+- `ES_API_KEY` : une clé qui peut écrire dans Fleet (`feature_fleet.all`,
+  `feature_fleetv2.all`) pour pousser, en lecture suffit pour vérifier.
 
 La vérification tourne aussi chaque jour dans GitHub Actions
 (`.github/workflows/verification-supervision-bases.yml`, environnement
@@ -128,7 +134,7 @@ confondre avec « Custom API », package `httpjson`, qui n'a pas de champ progra
 | Resource Interval                          | `1m`                                                                                                |
 | The CEL program to be run for each polling | contenu de `integrations/scalingo-container-stats.cel`                                              |
 | Initial CEL evaluation state               | voir ci-dessous                                                                                     |
-| Secret CEL evaluation state                | `api_token: <token API Scalingo, Bitwarden « API Token Scalingo pour Elastic »>`                     |
+| Secret CEL evaluation state                | `api_token: <jeton fleet-supervision du compte pass-emploi-tech, Bitwarden>`                         |
 
 ```yaml
 auth_url: https://auth.scalingo.com/v1/tokens/exchange
@@ -143,9 +149,12 @@ apps:
   *Redacted fields* — le programme lit les deux.
 - **Région** : les apps Logstash sont sur `osc-secnum-fr1` ; un appel sur
   `osc-fr1` répond `404`.
-- **Compte** : un token porte les droits de son compte ; Scalingo n'a pas de
-  token restreint à une app. Le compte idéal est un compte technique invité en
-  collaborateur *limited* sur les seules apps de la liste.
+- **Compte** : un token porte tous les droits de son compte, sans portée ni
+  expiration. Le compte technique `pass-emploi-tech` est **collaborateur** des
+  seules apps supervisées (api, connect, logstash et logstash-process, en prod et
+  en perf) : en *limited*, `/stats` et le jeton d'add-on des bases répondent
+  `401`. Le jeton peut donc lire les secrets de ces apps et ouvre toute l'API
+  des bases : n'inviter ce compte sur aucune autre app.
 - **Tester le programme hors Fleet** avec [`mito`](https://github.com/elastic/mito)
   (le moteur de l'input CEL) : `mito -data state.json integrations/scalingo-container-stats.cel`,
   où `state.json` contient `url`, `auth_url`, `apps` et `secret.api_token`.
