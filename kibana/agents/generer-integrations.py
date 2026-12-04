@@ -3,7 +3,7 @@
 Usage :
   python3 -I generer-integrations.py                    génère, sans réseau ni secret
   python3 -I generer-integrations.py pousser --env perf  remplit les repères depuis Scalingo et écrit dans Fleet
-                                                         (SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY)
+                                                         (FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY)
   python3 -I generer-integrations.py verifier --env prod compare Fleet au généré (KIBANA_URL, ES_API_KEY)
 Sources : bases.json (bases à superviser), policies.json, requetes-sql.json, modeles/, integrations/.
 """
@@ -172,6 +172,9 @@ def reperes_de_base(nom, type_, info, pem):
     return {'HOTE_PORT': f"{info['hote']}:{info['port']}", 'MOT_DE_PASSE': info['mot_de_passe'], 'SSL': ssl_}
 
 
+COMPTE_TECHNIQUE = 'pass-emploi-tech'
+
+
 def variables_d_environnement(*noms):
     manquantes = [nom for nom in noms if not os.environ.get(nom)]
     if manquantes:
@@ -181,7 +184,7 @@ def variables_d_environnement(*noms):
 
 def pousser(env):
     import fleet as fleet_, scalingo as scalingo_
-    token, cle, _ = variables_d_environnement('SCALINGO_API_TOKEN', 'ES_API_KEY', 'KIBANA_URL')
+    token, cle, _ = variables_d_environnement('FLEET_SCALINGO_API_TOKEN', 'ES_API_KEY', 'KIBANA_URL')
     SECRETS.update((token, cle))
     bases, erreurs = bases_de(env, json_de('bases.json')[env])
     if erreurs:
@@ -189,9 +192,14 @@ def pousser(env):
     echecs = 0
     try:
         plateforme = scalingo_.Scalingo(token)
+        compte = plateforme.compte()
         pem, ca_expire_le = scalingo_.autorite_de_certification()
     except Exception as e:
         dire(f'Scalingo inaccessible : {detail(e)}', erreur=True)
+        return 1
+    if compte != COMPTE_TECHNIQUE:
+        dire(f'FLEET_SCALINGO_API_TOKEN appartient au compte Scalingo « {compte} », attendu « {COMPTE_TECHNIQUE} » : '
+             'un jeton personnel dans Fleet arrête la supervision quand son compte s\'en va', erreur=True)
         return 1
     infos, reperes, reperes_cel = {}, {}, {'CA_EXPIRE_LE': ca_expire_le, 'API_TOKEN': token}
     for nom, type_, app in bases:

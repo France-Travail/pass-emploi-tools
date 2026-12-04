@@ -23,6 +23,7 @@ class Plateforme:
         self.appels = []
         self.integrations = []
         self.refus_fleet = False
+        self.compte = 'pass-emploi-tech'
         self.apps = {
             'pass-emploi-api-perf': {
                 'addons': [{'id': 'ad-pg', 'addon_provider': {'id': 'postgresql'}, 'plan': {'name': 'postgresql-starter-512'}},
@@ -57,6 +58,8 @@ class Plateforme:
             def do_GET(self):
                 chemin = urlparse(self.path).path
                 plateforme.appels.append(('GET', chemin))
+                if chemin == '/v1/users/self':
+                    return self.repondre(200, {'user': {'username': plateforme.compte}})
                 if m := re.fullmatch(r'/v1/apps/([^/]+)/addons', chemin):
                     return self.repondre(200, {'addons': plateforme.apps[m.group(1)]['addons']})
                 if m := re.fullmatch(r'/v1/apps/([^/]+)/variables', chemin):

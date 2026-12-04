@@ -31,6 +31,9 @@ class Scalingo:
         self.jwt = json.loads(_appel('POST', AUTH, basique=token))['token']
         self.plans = {}
 
+    def compte(self):
+        return json.loads(_appel('GET', AUTH.rsplit('/v1/', 1)[0] + '/v1/users/self', jeton=self.jwt))['user']['username']
+
     def _json(self, chemin):
         return json.loads(_appel('GET', API + chemin, jeton=self.jwt))
 
