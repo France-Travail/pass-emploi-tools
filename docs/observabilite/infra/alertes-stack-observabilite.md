@@ -475,6 +475,29 @@ l'alerte que portait le document ne serait pas levée.
 
 ---
 
+## Alerte M14 — Intégrations Scalingo de l'agent dédié en erreur
+
+**Objectif** : savoir que la mémoire des conteneurs Logstash et les métriques des
+bases ne sont plus collectées. Les deux intégrations interrogent l'API Scalingo
+avec le jeton d'un compte technique ; un jeton révoqué ou des droits retirés les
+mettent en erreur sans que rien d'autre ne le signale : l'agent reste en bonne
+santé (M8 ne voit rien) et M9 ne reçoit plus de mémoire à comparer à son seuil.
+
+> **Source** : data streams `logs-scalingo.container_stats-default` et
+> `logs-scalingo.database_stats-default`, un relevé par minute ; un appel en
+> échec produit un document avec `error.message`. Prod : `agent.name` de
+> l'agent `pass-emploi-elastic-agent-prod`.
+>
+> **Seuil : tous les relevés d'une collecte en erreur sur 15 min**. Une erreur
+> ponctuelle de l'API Scalingo ne déclenche pas. Rejoué sur la panne du
+> 03/12/2026 (jeton révoqué à 14 h 45 UTC, `tokens/exchange : HTTP 401` jusqu'à
+> 17 h 20) : l'alerte se serait déclenchée vers 15 h 00, pour les deux collectes.
+>
+> **Limite** : une collecte où une seule base échoue, les autres réussissant, ne
+> déclenche pas ; un agent arrêté, qui ne produit plus de relevé, relève de M8.
+
+---
+
 ## Philosophie des alertes
 
 > **Principe directeur : anticiper, pas réagir.**

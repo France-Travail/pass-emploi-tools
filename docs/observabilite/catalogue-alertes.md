@@ -76,6 +76,7 @@ Détail : [alertes de la stack](infra/alertes-stack-observabilite.md).
 | M9b | Un conteneur Logstash approche-t-il de sa limite mémoire Scalingo ? | ⚠️ | KQL sur `logs-scalingo.container_stats-default` | o11y-staging | Logstash - Hors-Prod - Mémoire conteneur proche de la limite Scalingo |
 | M10 | L'ILM échoue-t-il, ou un index vit-il sous une policy qui ne supprime rien ? | ⚠️ | ES\|QL sur `.ds-ilm-history-7-*` | o11y-production | Elasticsearch - ILM en échec ou policy sans suppression |
 | M13 | Un événement externe (webhook) a-t-il été rejeté à l'indexation ? | ⚠️ | KQL sur `logs-alertes-scalingo-prod-default::failures`, `logs-alertes-scalingo-staging-default::failures`, `logs-alertes-scalingo-perf-default::failures`, `logs-alertes-github-default::failures` | o11y-production | Événements externes - Payload rejeté (failure store) |
+| M14 | Les intégrations Scalingo de l'agent dédié n'arrivent-elles plus à interroger Scalingo ? | ⚠️ | ES\|QL sur `logs-scalingo.container_stats-default`, `logs-scalingo.database_stats-default` | o11y-production | Elastic Agent - Prod - Intégrations Scalingo en erreur |
 
 ## Tchap
 
@@ -108,7 +109,8 @@ Ce qui écrit chaque index lu par une règle, et où lire comment un document y 
 | `logs-apm.error-*` | agent APM du web conseiller | [traces APM](infra/collecte/traces/README.md) | A7 |
 | `metrics-logstash.*`, `metrics-redis.*` | Elastic Agent, intégrations Fleet | [métriques de la stack](infra/collecte/metriques/stack-observabilite.md#data-streams) | M4a, M4b, M5a, M5b, M7a, M7b |
 | `metrics-elastic_agent.*`, `logs-elastic_agent.*` | Elastic Agent, sur lui-même | [savoir qu'un agent a décroché](infra/pilotage.md#savoir-quun-agent-a-décroché) | M8a, M8b |
-| `logs-scalingo.container_stats-default` | Elastic Agent, intégration Custom API sur l'API Scalingo | [mémoire des conteneurs](../../kibana/agents/README.md#mémoire-des-conteneurs-scalingo-intégration-custom-api) | M9a, M9b |
+| `logs-scalingo.container_stats-default` | Elastic Agent, intégration Custom API sur l'API Scalingo | [mémoire des conteneurs](../../kibana/agents/README.md#mémoire-des-conteneurs-scalingo-intégration-custom-api) | M9a, M9b, M14 |
+| `logs-scalingo.database_stats-default` | Elastic Agent, intégration Custom API sur l'API des bases Scalingo | [intégrations de l'agent dédié](../../kibana/agents/README.md) | M14 |
 | sondes Heartbeat | Heartbeat | [disponibilité](infra/collecte/metriques/disponibilite.md) | A8, A9, A10, A11 |
 | `tchap-expiration-bot` | date posée à la main au renouvellement du compte | [runbook](runbooks/runbook-tchap-expiration-bot.md) | expiration-bot |
 | index internes | Elasticsearch et Kibana eux-mêmes | — | M10, tchap-envoi-echec |

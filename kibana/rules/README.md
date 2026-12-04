@@ -17,7 +17,7 @@ rules/
 │   ├── _modele.console         ←   le texte du fichier généré autour des règles
 │   └── S1.json                 ←   une règle = un fichier JSON
 ├── 2-applicatives/             ←   SLO1, SLO3…, A1 à A13…
-├── 3-stack-observabilite/      ←   M1a à M10, M6a, M6b, M13
+├── 3-stack-observabilite/      ←   M1a à M10, M6a, M6b, M13, M14
 ├── 4-tchap/                    ←   Tchap - Envoi en échec
 ├── 5-tchap-expiration-bot/     ←   expiration du compte bot (son pipeline et son index : ../../elasticsearch/)
 ├── scripts/                    ← les générateurs : règles, puis notifications (aucune règle dedans)
