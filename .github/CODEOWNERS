@@ -1,0 +1,5 @@
+# Le ruleset de master exige l'approbation d'un propriétaire de code pour ces chemins, et
+# seulement pour eux. Un workflow modifié et mergé sans relecture lirait les secrets de
+# l'environnement Performance-taches-auto-planifiees, réservé à master. Ce fichier est
+# couvert par la même règle : le modifier demande aussi une approbation.
+/.github/ @France-Travail/cej
