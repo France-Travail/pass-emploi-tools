@@ -229,7 +229,20 @@ comme un manque : de précision dans l'alerte, ou de doc dans pass-emploi-tools.
 
 ### IP du client
 
-Derrière le load balancer S3NS, l'IP du client se lit dans la 1ʳᵉ entrée `for=` du header `Forwarded` : le load balancer l'écrase, même si le client en envoie un forgé. `X-Real-IP` y contient l'IP de sortie du load balancer, la même pour tous, et la 1ʳᵉ entrée de `X-Forwarded-For` est celle du client, donc forgeable. Les apps lisent `Forwarded`, puis `X-Real-IP` en repli. Cette confiance ne vaut que si l'app n'est joignable que par le load balancer : sinon le routeur Scalingo laisse passer un `Forwarded` forgé, et aucun rate limit ni blocage par IP ne doit s'appuyer dessus. `req.ip` contient l'IP interne du routeur, qui varie d'une requête à l'autre : un rate limit ou un blocage fondé dessus mélangerait tous les utilisateurs.
+Derrière le load balancer S3NS, l'IP du client se lit dans la 1ʳᵉ entrée `for=`
+du header `Forwarded` : le load balancer l'écrase, même si le client en envoie un
+forgé. `X-Real-IP` y contient l'IP de sortie du load balancer, la même pour tous,
+et la 1ʳᵉ entrée de `X-Forwarded-For` est celle du client, donc forgeable. Les
+apps lisent `Forwarded`, puis `X-Real-IP` en repli. Les logs du routeur Scalingo
+ne voient que l'IP du load balancer.
+
+Cette confiance ne vaut que si l'app n'est joignable que par le load balancer.
+Sinon, le routeur Scalingo laisse passer un `Forwarded` forgé : l'IP client des
+logs applicatifs devient forgeable, et aucun rate limit ni blocage par IP ne doit
+s'appuyer dessus.
+
+`req.ip` contient l'IP interne du routeur, qui varie d'une requête à l'autre : un
+rate limit ou un blocage fondé dessus mélangerait tous les utilisateurs.
 
 ### Secrets & Variables d'environnement
 
