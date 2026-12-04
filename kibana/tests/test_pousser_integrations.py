@@ -18,7 +18,7 @@ class TestPousserIntegrations(unittest.TestCase):
 
     def lancer(self, *args, sans=()):
         url = self.plateforme.url
-        env = {**{k: v for k, v in os.environ.items() if k != 'KIBANA_FLEET_API_KEY'}, 'SCALINGO_API_TOKEN': 'token-scalingo', 'FLEET_SCALINGO_API_TOKEN': 'token-fleet', 'SCALINGO_API_URL': url,
+        env = {**{k: v for k, v in os.environ.items() if k != 'KIBANA_FLEET_API_KEY'}, 'FLEET_SCALINGO_API_TOKEN': 'token-fleet', 'SCALINGO_API_URL': url,
                'SCALINGO_AUTH_URL': url + '/v1/tokens/exchange', 'SCALINGO_DB_API_URL': url,
                'KIBANA_URL': url, 'ES_API_KEY': 'cle-elastic'}
         env = {k: v for k, v in env.items() if k not in sans}
@@ -164,29 +164,21 @@ class TestPousserIntegrations(unittest.TestCase):
         cel = next(i for i in self.plateforme.integrations if i['name'] == 'scalingo-database-stats-perf')
         secret = cel['inputs']['cel-cel']['streams']['cel.cel']['vars']['secret_state']
         self.assertEqual(secret, 'api_token: token-fleet')
-        self.assertNotIn('token-scalingo', json.dumps(self.plateforme.integrations))
 
     def test_sans_jeton_du_compte_technique_rien_n_est_pousse(self):
         sortie = self.lancer('pousser', '--env', 'perf', sans=('FLEET_SCALINGO_API_TOKEN',))
         self.assertNotEqual(sortie.returncode, 0)
         self.assertIn('FLEET_SCALINGO_API_TOKEN', sortie.stderr)
-        self.assertEqual(self.ecritures('PUT') + self.ecritures('POST'), [])
-
-    def test_jeton_du_poste_jamais_injecte_dans_fleet(self):
-        url = self.plateforme.url
-        sortie = subprocess.run([sys.executable, '-I', SCRIPT, 'pousser', '--env', 'perf'], capture_output=True, text=True, timeout=60,
-                                env={**os.environ, 'SCALINGO_API_TOKEN': 'meme-jeton', 'FLEET_SCALINGO_API_TOKEN': 'meme-jeton',
-                                     'SCALINGO_API_URL': url, 'SCALINGO_AUTH_URL': url + '/v1/tokens/exchange', 'SCALINGO_DB_API_URL': url,
-                                     'KIBANA_URL': url, 'ES_API_KEY': 'cle-elastic'})
-        self.assertNotEqual(sortie.returncode, 0)
-        self.assertNotIn('meme-jeton', sortie.stderr + sortie.stdout)
-        self.assertEqual(self.ecritures('PUT') + self.ecritures('POST'), [])
-
-    def test_variable_manquante_message_clair(self):
-        sortie = self.lancer('pousser', '--env', 'perf', sans=('SCALINGO_API_TOKEN',))
-        self.assertNotEqual(sortie.returncode, 0)
-        self.assertIn('SCALINGO_API_TOKEN', sortie.stderr)
         self.assertNotIn('Traceback', sortie.stderr)
+        self.assertEqual(self.ecritures('PUT') + self.ecritures('POST'), [])
+
+    def test_jeton_d_un_autre_compte_jamais_injecte_dans_fleet(self):
+        self.plateforme.compte = 'un-compte-personnel'
+        sortie = self.lancer('pousser', '--env', 'perf')
+        self.assertNotEqual(sortie.returncode, 0)
+        self.assertIn('pass-emploi-tech', sortie.stderr)
+        self.assertNotIn('token-fleet', sortie.stderr + sortie.stdout)
+        self.assertEqual(self.ecritures('PUT') + self.ecritures('POST'), [])
 
     def test_verifier_signale_une_ligne_ajoutee_a_l_etat_cel(self):
         self.lancer('pousser', '--env', 'perf')

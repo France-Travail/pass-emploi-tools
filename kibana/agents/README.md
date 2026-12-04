@@ -35,7 +35,7 @@ prochaine poussée écrase la modification et « verifier » la signale.
 ```bash
 cd kibana/agents
 python3 -I generer-integrations.py                      # génère generated/<env>/, sans réseau ni secret
-python3 -I generer-integrations.py pousser --env perf   # SCALINGO_API_TOKEN, FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY (écriture Fleet)
+python3 -I generer-integrations.py pousser --env perf   # FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY (écriture Fleet)
 python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY (lecture)
 ```
 
@@ -58,12 +58,11 @@ python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY
 
 Clés :
 
-- `SCALINGO_API_TOKEN` : le jeton Scalingo **de ton poste**, sur ton compte
-  personnel, qui lit les accès aux bases ;
 - `FLEET_SCALINGO_API_TOKEN` : le jeton `fleet-supervision` du compte technique
-  `pass-emploi-tech` (Bitwarden), que la poussée écrit dans Fleet pour les
-  métriques des bases. Elle refuse de tourner s'il manque ou s'il est égal au
-  jeton du poste : un jeton personnel dans un outil s'arrête avec son compte ;
+  `pass-emploi-tech` (Bitwarden). La poussée lit Scalingo avec lui et l'écrit
+  dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
+  écrire, si le jeton appartient à un autre compte : un jeton personnel dans
+  Fleet arrête la supervision quand son compte s'en va ;
 - `ES_API_KEY` : une clé qui peut écrire dans Fleet (`feature_fleet.all`,
   `feature_fleetv2.all`) pour pousser, en lecture suffit pour vérifier.
 
