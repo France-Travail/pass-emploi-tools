@@ -59,7 +59,7 @@ python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY
 Clés :
 
 - `FLEET_SCALINGO_API_TOKEN` : le jeton `fleet-supervision` du compte technique
-  `pass-emploi-tech` (Bitwarden). La poussée lit Scalingo avec lui et l'écrit
+  `pass-emploi-tech`, Bitwarden « API Token Scalingo pour Fleet ». La poussée lit Scalingo avec lui et l'écrit
   dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
   écrire, si le jeton appartient à un autre compte : un jeton personnel dans
   Fleet arrête la supervision quand son compte s'en va ;
@@ -133,7 +133,7 @@ confondre avec « Custom API », package `httpjson`, qui n'a pas de champ progra
 | Resource Interval                          | `1m`                                                                                                |
 | The CEL program to be run for each polling | contenu de `integrations/scalingo-container-stats.cel`                                              |
 | Initial CEL evaluation state               | voir ci-dessous                                                                                     |
-| Secret CEL evaluation state                | `api_token: <jeton fleet-supervision du compte pass-emploi-tech, Bitwarden>`                         |
+| Secret CEL evaluation state                | `api_token: <jeton fleet-supervision, Bitwarden « API Token Scalingo pour Fleet »>`                   |
 
 ```yaml
 auth_url: https://auth.scalingo.com/v1/tokens/exchange
