@@ -1771,3 +1771,244 @@ POST kbn:/api/alerting/rule/ae398f47-0ed9-427e-a090-cf774acc7d16
     }
   ]
 }
+
+# M14 — Les intégrations Scalingo de l'agent dédié n'arrivent-elles plus à interroger Scalingo ?
+S
+e
+u
+l
+s
+ 
+t
+o
+u
+s
+ 
+l
+e
+s
+ 
+r
+e
+l
+e
+v
+é
+s
+ 
+e
+n
+ 
+e
+r
+r
+e
+u
+r
+ 
+s
+u
+r
+ 
+1
+5
+ 
+m
+i
+n
+ 
+d
+é
+c
+l
+e
+n
+c
+h
+e
+n
+t
+ 
+:
+ 
+u
+n
+e
+ 
+e
+r
+r
+e
+u
+r
+ 
+p
+o
+n
+c
+t
+u
+e
+l
+l
+e
+ 
+d
+e
+ 
+l
+'
+A
+P
+I
+ 
+S
+c
+a
+l
+i
+n
+g
+o
+ 
+n
+e
+ 
+s
+u
+f
+f
+i
+t
+ 
+p
+a
+s
+.
+ 
+U
+n
+ 
+a
+g
+e
+n
+t
+ 
+a
+r
+r
+ê
+t
+é
+,
+ 
+q
+u
+i
+ 
+n
+e
+ 
+p
+r
+o
+d
+u
+i
+t
+ 
+p
+l
+u
+s
+ 
+a
+u
+c
+u
+n
+ 
+r
+e
+l
+e
+v
+é
+,
+ 
+r
+e
+l
+è
+v
+e
+ 
+d
+e
+ 
+M
+8
+a
+.
+DELETE kbn:/api/alerting/rule/a29dc050-c4f9-43e9-b24f-7843258da060
+POST kbn:/api/alerting/rule/a29dc050-c4f9-43e9-b24f-7843258da060
+{
+  "name": "Elastic Agent - Prod - Intégrations Scalingo en erreur",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "prod",
+    "o11y"
+  ],
+  "artifacts": {
+    "investigation_guide": {
+      "blob": "## Ce que signale l'alerte\n\nIntégrations Scalingo de l'agent dédié — prod — tous les relevés échouent depuis 15 min : mémoire des conteneurs et métriques des bases ne sont plus collectées.\n\n## À vérifier\n\n1. L'erreur : `tokens/exchange : HTTP 401` = jeton refusé (révoqué ou invalide) ; une autre erreur HTTP (`403`, `404`) = droits ou app : le compte `pass-emploi-tech` doit être **Collaborator** des apps supervisées\n2. Le jeton : Bitwarden « API Token Scalingo pour Fleet » (jeton `fleet-supervision` du compte `pass-emploi-tech`) ; s'il a été révoqué, en créer un nouveau sur ce compte et mettre à jour l'entrée\n3. Le remettre dans Fleet : `scalingo.database_stats` par la poussée (`generer-integrations.py pousser --env prod`), `scalingo.container_stats` dans le *Secret CEL evaluation state* de `scalingo-container-stats-prod` ([mode d'emploi](https://github.com/France-Travail/pass-emploi-tools/blob/master/kibana/agents/README.md#mémoire-des-conteneurs-scalingo-intégration-custom-api))\n\n## Dashboards\n\n- [[Pass Emploi] Supervision Stack d'Observabilité](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/fd40a516-c323-4e5e-91e5-1328b8b1a78d)\n\n## Documentation\n\n- [Intégrations Fleet de l'agent dédié](https://github.com/France-Travail/pass-emploi-tools/blob/master/kibana/agents/README.md)\n"
+    },
+    "dashboards": [
+      {
+        "id": "fd40a516-c323-4e5e-91e5-1328b8b1a78d"
+      }
+    ]
+  },
+  "schedule": {
+    "interval": "5m"
+  },
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": """FROM logs-scalingo.container_stats-default,logs-scalingo.database_stats-default
+| WHERE agent.name LIKE "pass-emploi-elastic-agent-prod*"
+| EVAL en_erreur = CASE(error.message IS NOT NULL, 1, 0)
+| STATS releves = COUNT(*), erreurs = SUM(en_erreur), erreur = MIN(error.message), depuis = MIN(@timestamp) BY data_stream.dataset
+| WHERE erreurs == releves
+| KEEP data_stream.dataset, erreur, releves, depuis"""
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 15,
+    "timeWindowUnit": "m",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 100,
+    "groupBy": "all"
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-o11y-production",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}
