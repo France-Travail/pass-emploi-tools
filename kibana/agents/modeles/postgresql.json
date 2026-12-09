@@ -6,7 +6,7 @@
       "enabled": true,
       "vars": {"hosts": ["@@URL_SANS_IDENTIFIANTS@@"], "username": "@@UTILISATEUR@@", "password": "@@MOT_DE_PASSE@@"},
       "streams": {
-        "postgresql.activity": {"enabled": true, "vars": {"period": "1m"}},
+        "postgresql.activity": {"enabled": false, "vars": {"period": "1m"}},
         "postgresql.bgwriter": {"enabled": true, "vars": {"period": "1m"}},
         "postgresql.database": {"enabled": true, "vars": {"period": "1m"}},
         "postgresql.statement": {"enabled": false, "vars": {"period": "1m"}}

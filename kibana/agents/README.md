@@ -13,8 +13,8 @@ pass-emploi-elastic-agent-perf   ← cette app (1 seule instance)
         ├── Intégration Redis → Redis Logstash (redis-logstash-<env>)
         ├── Intégration Redis → Redis de l'api (redis-api-prod : info, keyspace, key sur les files Bull)
         ├── Intégration Redis → Redis de connect (redis-connect-prod : info, keyspace)
-        ├── Intégration PostgreSQL → base de l'api (postgresql-api-prod : database, activity, bgwriter)
-        ├── SQL Input ×6 → statistiques des requêtes, des index, des tables, et verrous de la base de l'api
+        ├── Intégration PostgreSQL → base de l'api (postgresql-api-prod : database, bgwriter)
+        ├── SQL Input ×7 → statistiques des requêtes, des index, des tables, sessions et verrous de la base de l'api
         ├── Intégration Custom API (CEL) → API Scalingo /stats (mémoire des conteneurs)
         └── Intégration Custom API (CEL) → API des bases Scalingo /metrics (instances des bases)
 ```
@@ -86,18 +86,23 @@ Choix portés par les modèles (`modeles/`), à ne pas défaire :
 
 ## PostgreSQL et statistiques SQL
 
-Une intégration PostgreSQL et six SQL Input, toutes sur la même URL et le même
-utilisateur :
+Une intégration PostgreSQL et sept SQL Input, toutes sur la même URL et le même
+utilisateur. Chaque SQL Input appelle une fonction du schéma `supervision` de la
+base de l'api (`select * from supervision.<fonction>();`) : le texte des requêtes
+SQL vit dans l'api, les fichiers d'ici ne portent que l'appel. Si les colonnes
+d'une fonction changent, répercuter dans [`verifier.sh`](integrations/postgresql/verifier.sh)
+et dans les dashboards.
 
 | Intégration                      | Package    | Dataset                                                 | Réglages                                                                                                                                                                                                            |
 |----------------------------------|------------|---------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `postgresql-api-<env>`           | PostgreSQL | `postgresql.database`, `.activity`, `.bgwriter` (1 min) | **`statement` désactivé** : une ligne par requête suivie à chaque relevé (≈ 5 000 en prod) ; les requêtes passent par le SQL Input, limité au top 200 ×2. Logs désactivés : pas de fichier de log dans le conteneur |
-| `postgresql-statements-<env>`    | SQL Input  | `sql.postgresql_statements`                             | requête de [`integrations/postgresql/statements.sql`](integrations/postgresql/statements.sql)                                                                                                                       |
-| `postgresql-index-stats-<env>`   | SQL Input  | `sql.postgresql_index_stats`                            | requête de [`integrations/postgresql/index_stats.sql`](integrations/postgresql/index_stats.sql)                                                                                                                     |
-| `postgresql-table-stats-<env>`   | SQL Input  | `sql.postgresql_table_stats`                            | requête de [`integrations/postgresql/table_stats.sql`](integrations/postgresql/table_stats.sql)                                                                                                                     |
-| `postgresql-index-hygiene-<env>` | SQL Input  | `sql.postgresql_index_hygiene`                          | requête de [`integrations/postgresql/index_hygiene.sql`](integrations/postgresql/index_hygiene.sql), *Period* `1h`                                                                                                  |
-| `postgresql-activite-<env>`      | SQL Input  | `sql.postgresql_activite`                               | requête de [`integrations/postgresql/activite.sql`](integrations/postgresql/activite.sql), *Period* `1m`                                                                                                            |
-| `postgresql-verrous-<env>`       | SQL Input  | `sql.postgresql_verrous`                                | requête de [`integrations/postgresql/verrous.sql`](integrations/postgresql/verrous.sql), *Period* `1m` : une ligne par paire session bloquée / session qui bloque, modèle de requête sans valeur |
+| `postgresql-api-<env>`           | PostgreSQL | `postgresql.database`, `.bgwriter` (1 min)              | **`activity` désactivé** : le flux livre le texte brut des requêtes en cours, valeurs comprises ; les sessions par état passent par `postgresql-sessions-<env>`. **`statement` désactivé** : une ligne par requête suivie à chaque relevé (≈ 5 000 en prod) ; les requêtes passent par le SQL Input, limité au top 200 ×2. Logs désactivés : pas de fichier de log dans le conteneur |
+| `postgresql-statements-<env>`    | SQL Input  | `sql.postgresql_statements`                             | appel de `supervision.statements()` ([`integrations/postgresql/statements.sql`](integrations/postgresql/statements.sql))                                                                                                                       |
+| `postgresql-index-stats-<env>`   | SQL Input  | `sql.postgresql_index_stats`                            | appel de `supervision.index_stats()` ([`integrations/postgresql/index_stats.sql`](integrations/postgresql/index_stats.sql))                                                                                                                     |
+| `postgresql-table-stats-<env>`   | SQL Input  | `sql.postgresql_table_stats`                            | appel de `supervision.table_stats()` ([`integrations/postgresql/table_stats.sql`](integrations/postgresql/table_stats.sql))                                                                                                                     |
+| `postgresql-index-hygiene-<env>` | SQL Input  | `sql.postgresql_index_hygiene`                          | appel de `supervision.index_hygiene()` ([`integrations/postgresql/index_hygiene.sql`](integrations/postgresql/index_hygiene.sql)), *Period* `1h`                                                                                                  |
+| `postgresql-activite-<env>`      | SQL Input  | `sql.postgresql_activite`                               | appel de `supervision.activite()` ([`integrations/postgresql/activite.sql`](integrations/postgresql/activite.sql)), *Period* `1m`                                                                                                            |
+| `postgresql-verrous-<env>`       | SQL Input  | `sql.postgresql_verrous`                                | appel de `supervision.verrous()` ([`integrations/postgresql/verrous.sql`](integrations/postgresql/verrous.sql)), *Period* `1m` : une ligne par paire session bloquée / session qui bloque, modèle de requête sans valeur |
+| `postgresql-sessions-<env>`      | SQL Input  | `sql.postgresql_sessions`                               | appel de `supervision.sessions_par_etat()` ([`integrations/postgresql/sessions_par_etat.sql`](integrations/postgresql/sessions_par_etat.sql)), *Period* `1m` : nombre de sessions par état, sans texte de requête (remplace le flux `activity`) |
 
 Les SQL Input sont de type **Metrics** : le dataset doit donner
 `metrics-sql.<dataset>-default`, sinon ni rétention ni dashboards. Périodes :

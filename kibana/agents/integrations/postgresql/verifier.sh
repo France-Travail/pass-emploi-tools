@@ -9,9 +9,10 @@ declare -A attendues=(
   [table_stats.sql]="table seq_scan seq_tup_read idx_scan n_live_tup n_dead_tup n_mod_since_analyze last_analyze last_autoanalyze last_vacuum last_autovacuum n_tup_ins n_tup_upd n_tup_del toast_n_live_tup toast_n_dead_tup toast_last_autovacuum toast_taille_octets stats_reset"
   [index_hygiene.sql]="table index valide doublon_de index_de_la_table taille_index_octets taille_table_octets taille_index_table_octets"
   [activite.sql]="plus_vieille_transaction_s sessions_idle_in_transaction sessions_en_attente_verrou plus_longue_attente_verrou_s"
+  [sessions_par_etat.sql]="etat nombre"
   [verrous.sql]="bloque_pid bloqueur_pid bloqueur_visible attente_s type_verrou bloque_application bloque_requete_id bloque_modele bloqueur_etat bloqueur_application bloqueur_transaction_s bloqueur_requete_id bloqueur_modele"
 )
-for f in statements.sql index_stats.sql table_stats.sql index_hygiene.sql activite.sql verrous.sql; do
+for f in statements.sql index_stats.sql table_stats.sql index_hygiene.sql activite.sql verrous.sql sessions_par_etat.sql; do
   if [ ! -f "$f" ]; then echo "$f : ABSENT"; echec=1; continue; fi
   debut=$(date +%s%N)
   sortie=$(psql "$SCALINGO_POSTGRESQL_URL" -X -A -F '|' -v ON_ERROR_STOP=1 -f "$f" 2>&1) || { echo "$f : ERREUR $sortie"; echec=1; continue; }
@@ -33,6 +34,8 @@ for f in statements.sql index_stats.sql table_stats.sql index_hygiene.sql activi
     [ "$doublons" = 0 ] || { echo "  $doublons queryid en double"; echec=1; }
     printf '%s\n' "$sortie" | head -1 | grep -q 'requetes_evincees' || { echo "  colonne requetes_evincees absente"; echec=1; }
     printf '%s\n' "$sortie" | sed '1d;$d' | awk -F'|' '{ print $2 }' | grep -Eiq '^ *(copy|set|show|do|call|vacuum|analyze|create|alter|drop|truncate|grant|revoke|begin|commit|rollback|reset|lock|refresh|cluster|reindex|discard|deallocate|prepare|execute|listen|notify|unlisten|checkpoint|explain) ' && { echo "  commande utilitaire présente"; echec=1; }
+    litteraux=$(printf '%s\n' "$sortie" | sed '1d;$d' | awk -F'|' '{ print $2 }' | grep -oE "'[^']*'" | grep -vxF "'?'" | wc -l)
+    [ "$litteraux" = 0 ] || { echo "  $litteraux littéraux entre apostrophes dans les textes"; echec=1; }
     longueur=$(printf '%s\n' "$sortie" | sed '1d;$d' | awk -F'|' '{ if (length($2) > m) m = length($2) } END { print m + 0 }')
     echo "  texte le plus long : $longueur caractères"
     [ "$longueur" -le 10000 ] || { echo "  texte au-delà de 10 000 caractères"; echec=1; }
