@@ -550,6 +550,27 @@ PUT _component_template/metrics-sql.postgresql_verrous@custom
   }
 }
 
+# Sessions de la base de l'api par état (supervision.sessions_par_etat), une ligne par état et par relevé.
+# Remplace le flux postgresql.activity : aucun texte de requête.
+PUT _component_template/metrics-sql.postgresql_sessions@custom
+{
+  "template": {
+    "settings": { "index": { "lifecycle": { "name": "metrics-fleet-retention" } } },
+    "mappings": {
+      "properties": {
+        "sql": { "properties": { "metrics": { "properties": {
+          "etat": { "type": "keyword" },
+          "nombre": { "type": "long" }
+        } } } }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Retention et types des sessions PostgreSQL par état",
+    "managed_by": "pass-emploi-tools"
+  }
+}
+
 # ─── Métriques des instances de bases Scalingo (CEL sur l'agent dédié) ───
 # Input CEL = data stream de type logs, mais mesure périodique : rétention métriques.
 PUT _component_template/logs-scalingo.database_stats@custom
