@@ -25,12 +25,13 @@ Les intégrations des bases (Redis, PostgreSQL, SQL Input, métriques des
 instances) sont **générées** : ne pas les modifier dans Fleet, sinon la
 prochaine poussée écrase la modification et « verifier » la signale.
 
-| Je veux…                                                      | Je fais…                                                                                                                                       |
-|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| superviser une base de plus                                   | une entrée dans [`bases.json`](bases.json) (`postgresql`, `redis`, ou `redis-bull` pour un Redis avec les files Bull), puis générer et pousser |
-| changer une requête SQL, un programme CEL, un réglage         | le fichier dans `integrations/`, [`requetes-sql.json`](requetes-sql.json) ou `modeles/`, puis générer et pousser                               |
-| réparer la collecte après un mot de passe changé par Scalingo | pousser, sans rien modifier                                                                                                                    |
-| savoir si Fleet a divergé du repo                             | vérifier                                                                                                                                       |
+| Je veux…                                                                                    | Je fais…                                                                                                                                       |
+|---------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| superviser une base de plus                                                                 | une entrée dans [`bases.json`](bases.json) (`postgresql`, `redis`, ou `redis-bull` pour un Redis avec les files Bull), puis générer et pousser |
+| changer une requête SQL, un programme CEL, un réglage                                       | le fichier dans `integrations/`, [`requetes-sql.json`](requetes-sql.json) ou `modeles/`, puis générer et pousser                               |
+| réparer la collecte Redis après un mot de passe changé par Scalingo                         | pousser, sans rien modifier                                                                                                                    |
+| réparer la collecte PostgreSQL après un changement du mot de passe de `supervision_elastic` | pousser, avec `SUPERVISION_PG_MOT_DE_PASSE`                                                                                                    |
+| savoir si Fleet a divergé du repo                                                           | vérifier                                                                                                                                       |
 
 ```bash
 cd kibana/agents
@@ -44,14 +45,15 @@ python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY
   quotas des plans, date de l'autorité) y restent.
 - **Pousser** lit dans Scalingo l'hôte, le port et le nom de la base PostgreSQL
   (`SCALINGO_POSTGRESQL_URL` de l'app), l'hôte, le port et le mot de passe de
-  chaque Redis (`SCALINGO_REDIS_URL`), son addon, son plan, son réglage *Force TLS* et la date de l'autorité
-  de certification, remplit les repères à la volée et crée ou met à jour chaque
-  intégration par son nom. La base PostgreSQL est lue avec le rôle en lecture
-  seule `supervision_elastic`, jamais avec l'utilisateur de l'app : son mot de
-  passe n'est pas dans Scalingo, il vient de `SUPERVISION_PG_MOT_DE_PASSE`. Les
-  mots de passe vont dans les secrets Fleet ; rien de secret n'est écrit ni
-  affiché. Une base illisible dans Scalingo est
-  signalée et sautée, les autres sont poussées. **Rien n'est jamais supprimé.**
+  chaque Redis (`SCALINGO_REDIS_URL`), son addon, son plan, son réglage
+  *Force TLS* et la date de l'autorité de certification, remplit les repères à
+  la volée et crée ou met à jour chaque intégration par son nom. La base
+  PostgreSQL est lue avec le rôle en lecture seule `supervision_elastic`,
+  jamais avec l'utilisateur de l'app : son mot de passe n'est pas dans
+  Scalingo, il vient de `SUPERVISION_PG_MOT_DE_PASSE`. Les mots de passe vont
+  dans les secrets Fleet ; rien de secret n'est écrit ni affiché. Une base
+  illisible dans Scalingo est signalée et sautée, les autres sont poussées.
+  **Rien n'est jamais supprimé.**
 - **Vérifier** compare Fleet aux fichiers générés, policy de rattachement
   comprise, et liste, sans échouer, les intégrations de la policy que le script
   ne gère pas (stack d'observabilité : Redis de Logstash, mémoire des
@@ -62,8 +64,8 @@ python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY
 Clés :
 
 - `FLEET_SCALINGO_API_TOKEN` : le jeton `fleet-supervision` du compte technique
-  `pass-emploi-tech`, Bitwarden « API Token Scalingo pour Fleet ». La poussée lit Scalingo avec lui et l'écrit
-  dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
+  `pass-emploi-tech`, Bitwarden « API Token Scalingo pour Fleet ». La poussée
+  lit Scalingo avec lui et l'écrit dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
   écrire, si le jeton appartient à un autre compte : un jeton personnel dans
   Fleet arrête la supervision quand son compte s'en va ;
 - `SUPERVISION_PG_MOT_DE_PASSE` : le mot de passe de `supervision_elastic` pour
@@ -95,8 +97,8 @@ Choix portés par les modèles (`modeles/`), à ne pas défaire :
 ## PostgreSQL et statistiques SQL
 
 Une intégration PostgreSQL et huit SQL Input, toutes sur la même URL et le même
-utilisateur, `supervision_elastic`. Chaque SQL Input appelle une fonction du schéma `supervision` de la
-base de l'api (`select * from supervision.<fonction>();`) : le texte des requêtes
+utilisateur, `supervision_elastic`. Chaque SQL Input appelle une fonction du
+schéma `supervision` de la base de l'api (`select * from supervision.<fonction>();`) : le texte des requêtes
 SQL vit dans l'api, les fichiers d'ici ne portent que l'appel. Seule exception,
 `postgresql-droits-lecteur-<env>` : le contrôle des droits n'appartient pas au
 contrôlé. Si les colonnes d'une fonction changent, répercuter dans
