@@ -72,6 +72,19 @@ class TestReleve(unittest.TestCase):
         self.assertEqual(parametres_envoyes['table'], 'toutes')
         self.assertEqual((parametres_envoyes['_tstart'], parametres_envoyes['_tend']), (DEPUIS, JUSQU_A))
 
+    def test_avertissement_sur_stderr_si_des_panneaux_sont_en_erreur(self):
+        FauxElasticsearch.reponse = staticmethod(lambda requete: (401, {'error': 'cle invalide'}))
+        resultat = subprocess.run([sys.executable, '-I', SCRIPT, 'releve', '--base', 'postgresql-api-prod', '--depuis', DEPUIS, '--jusqu-a', JUSQU_A],
+                                  capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertEqual(resultat.returncode, 0)
+        nombre = len(panneaux_postgresql())
+        self.assertIn(f'{nombre} panneau(x) sur {nombre} en erreur', resultat.stderr)
+
+    def test_pas_d_avertissement_si_aucun_panneau_en_erreur(self):
+        resultat = subprocess.run([sys.executable, '-I', SCRIPT, 'releve', '--base', 'postgresql-api-prod', '--depuis', DEPUIS, '--jusqu-a', JUSQU_A],
+                                  capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertEqual(resultat.stderr, '')
+
     def test_requete_invalide_notee_en_erreur_sans_arreter_le_releve(self):
         FauxElasticsearch.reponse = staticmethod(lambda requete: (400, {'error': {'reason': 'colonne inconnue'}}) if 'postgresql_verrous' in requete
                                                  else (200, {'columns': [{'name': 'a', 'type': 'long'}], 'values': []}))
@@ -121,9 +134,12 @@ class TestComparer(unittest.TestCase):
         self.assertIn('P', resultat.stdout)
         self.assertNotIn('Q', resultat.stdout)
 
-    def test_pas_de_regression_si_le_panneau_etait_deja_en_erreur_avant(self):
-        resultat = self.comparer({'P': panneau(colonnes=(), lignes=0, erreur='HTTP 400')}, {'P': panneau()})
-        self.assertEqual(resultat.returncode, 0, resultat.stdout)
+    def test_echec_si_la_reference_avant_est_en_erreur(self):
+        resultat = self.comparer({'P': panneau(colonnes=(), lignes=0, erreur='HTTP 401'), 'Q': panneau()}, {'P': panneau(), 'Q': panneau()})
+        self.assertEqual(resultat.returncode, 1)
+        self.assertIn('référence avant', resultat.stdout)
+        self.assertIn('P', resultat.stdout)
+        self.assertNotIn('Q :', resultat.stdout)
 
 
 if __name__ == '__main__':

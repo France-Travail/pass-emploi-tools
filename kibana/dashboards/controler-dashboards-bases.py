@@ -4,7 +4,8 @@ Usage :
   python3 -I controler-dashboards-bases.py releve --base <nom> --depuis <ISO> --jusqu-a <ISO> > releve.json
       exécute la requête de chaque panneau (ES_URL, ES_API_KEY en lecture) et note ses colonnes et son nombre de lignes
   python3 -I controler-dashboards-bases.py comparer avant.json apres.json
-      code 1 si un panneau qui avait des lignes n'en a plus, change de colonnes, ou passe en erreur
+      code 1 si un panneau qui avait des lignes n'en a plus, change de colonnes, ou passe en erreur,
+      ou si un panneau est en erreur dans la référence « avant » (elle ne prouve rien : la refaire)
 """
 import argparse, json, os, re, sys, urllib.error, urllib.request
 
@@ -52,6 +53,7 @@ def comparer(avant, apres):
     regressions, vides = [], []
     for titre, a in avant.items():
         if a['erreur']:
+            regressions.append(f'{titre} : en erreur dans la référence avant ({a["erreur"][:100]}), refaire le relevé avant')
             continue
         p = apres.get(titre)
         if p is None:
@@ -84,8 +86,12 @@ if __name__ == '__main__':
     commande_comparer.add_argument('apres')
     arguments = analyse.parse_args()
     if arguments.commande == 'releve':
-        json.dump(releve(arguments.base, arguments.depuis, arguments.jusqu_a), sys.stdout, ensure_ascii=False, indent=1)
+        resultat = releve(arguments.base, arguments.depuis, arguments.jusqu_a)
+        json.dump(resultat, sys.stdout, ensure_ascii=False, indent=1)
         print()
+        en_erreur = sum(1 for panneau in resultat.values() if panneau['erreur'])
+        if en_erreur:
+            print(f'ATTENTION : {en_erreur} panneau(x) sur {len(resultat)} en erreur dans ce relevé', file=sys.stderr)
         sys.exit(0)
     regressions, vides = comparer(lire(arguments.avant), lire(arguments.apres))
     for titre in vides:
