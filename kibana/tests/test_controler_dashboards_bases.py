@@ -99,7 +99,7 @@ def panneau(colonnes=('a',), lignes=1, erreur=None):
 
 
 class TestComparer(unittest.TestCase):
-    def comparer(self, avant, apres):
+    def comparer(self, avant, apres, *options):
         with tempfile.TemporaryDirectory() as dossier:
             fichiers = []
             for nom, releve in (('avant.json', avant), ('apres.json', apres)):
@@ -107,7 +107,46 @@ class TestComparer(unittest.TestCase):
                 with open(chemin, 'w', encoding='utf-8') as fichier:
                     json.dump(releve, fichier)
                 fichiers.append(chemin)
-            return subprocess.run([sys.executable, '-I', SCRIPT, 'comparer', *fichiers], capture_output=True, text=True, timeout=60)
+            return subprocess.run([sys.executable, '-I', SCRIPT, 'comparer', *fichiers, *options], capture_output=True, text=True, timeout=60)
+
+    def test_colonne_renommee_n_est_pas_une_regression_et_est_affichee(self):
+        resultat = self.comparer({'P': panneau(colonnes=('n', 'postgresql.activity.state'))}, {'P': panneau(colonnes=('n', 'sql.metrics.etat'))},
+                                 '--colonne-renommee', 'postgresql.activity.state=sql.metrics.etat')
+        self.assertEqual(resultat.returncode, 0, resultat.stdout)
+        self.assertIn('P : postgresql.activity.state → sql.metrics.etat', resultat.stdout)
+
+    def test_colonne_renommee_repetable(self):
+        resultat = self.comparer({'P': panneau(colonnes=('a', 'b')), 'Q': panneau(colonnes=('c',))}, {'P': panneau(colonnes=('x', 'b')), 'Q': panneau(colonnes=('y',))},
+                                 '--colonne-renommee', 'a=x', '--colonne-renommee', 'c=y')
+        self.assertEqual(resultat.returncode, 0, resultat.stdout)
+
+    def test_regression_si_les_colonnes_changent_au_dela_du_renommage(self):
+        resultat = self.comparer({'P': panneau(colonnes=('a', 'b'))}, {'P': panneau(colonnes=('x',))}, '--colonne-renommee', 'a=x')
+        self.assertEqual(resultat.returncode, 1)
+        self.assertIn('colonnes', resultat.stdout)
+
+    def test_renommage_non_affiche_s_il_ne_sert_pas(self):
+        resultat = self.comparer({'P': panneau(colonnes=('b',))}, {'P': panneau(colonnes=('b',))}, '--colonne-renommee', 'a=x')
+        self.assertEqual(resultat.returncode, 0, resultat.stdout)
+        self.assertNotIn('→', resultat.stdout)
+
+    def test_colonne_renommee_mal_formee_refusee(self):
+        resultat = self.comparer({'P': panneau()}, {'P': panneau()}, '--colonne-renommee', 'sans-egal')
+        self.assertEqual(resultat.returncode, 2)
+
+    def test_regression_si_erreurs_de_collecte_apres(self):
+        resultat = self.comparer({'Erreurs de collecte': panneau(lignes=0)}, {'Erreurs de collecte': panneau(lignes=2)})
+        self.assertEqual(resultat.returncode, 1)
+        self.assertIn('Erreurs de collecte : 0 ligne(s) avant, 2 après', resultat.stdout)
+
+    def test_regression_si_erreurs_de_collecte_apres_meme_si_deja_avant(self):
+        resultat = self.comparer({'Erreurs de collecte': panneau(lignes=3)}, {'Erreurs de collecte': panneau(lignes=1)})
+        self.assertEqual(resultat.returncode, 1)
+        self.assertIn('3 ligne(s) avant, 1 après', resultat.stdout)
+
+    def test_pas_de_regression_sans_erreurs_de_collecte_apres(self):
+        resultat = self.comparer({'Erreurs de collecte': panneau(lignes=3)}, {'Erreurs de collecte': panneau(lignes=0)})
+        self.assertEqual(resultat.returncode, 0, resultat.stdout)
 
     def test_regression_si_panneau_vide_apres(self):
         resultat = self.comparer({'P': panneau(lignes=3)}, {'P': panneau(lignes=0)})

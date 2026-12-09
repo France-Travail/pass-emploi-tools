@@ -3,9 +3,11 @@
 Usage :
   python3 -I controler-dashboards-bases.py releve --base <nom> --depuis <ISO> --jusqu-a <ISO> > releve.json
       exécute la requête de chaque panneau (ES_URL, ES_API_KEY en lecture) et note ses colonnes et son nombre de lignes
-  python3 -I controler-dashboards-bases.py comparer avant.json apres.json
+  python3 -I controler-dashboards-bases.py comparer avant.json apres.json [--colonne-renommee ANCIENNE=NOUVELLE ...]
       code 1 si un panneau qui avait des lignes n'en a plus, change de colonnes, ou passe en erreur,
-      ou si un panneau est en erreur dans la référence « avant » (elle ne prouve rien : la refaire)
+      si « Erreurs de collecte » a des lignes après, ou si un panneau est en erreur dans la référence
+      « avant » (elle ne prouve rien : la refaire) ; un changement de colonnes qui n'est qu'un renommage
+      annoncé par --colonne-renommee n'en est pas un
 """
 import argparse, json, os, re, sys, urllib.error, urllib.request
 
@@ -49,8 +51,9 @@ def releve(base, depuis, jusqu_a):
     return resultat
 
 
-def comparer(avant, apres):
-    regressions, vides = [], []
+def comparer(avant, apres, renommages=None):
+    renommages = renommages or {}
+    regressions, vides, renommages_appliques = [], [], []
     for titre, a in avant.items():
         if a['erreur']:
             regressions.append(f'{titre} : en erreur dans la référence avant ({a["erreur"][:100]}), refaire le relevé avant')
@@ -60,13 +63,25 @@ def comparer(avant, apres):
             regressions.append(f'{titre} : absent du relevé après')
         elif p['erreur']:
             regressions.append(f'{titre} : en erreur après ({p["erreur"]})')
-        elif a['colonnes'] != p['colonnes']:
+        elif [renommages.get(c, c) for c in a['colonnes']] != p['colonnes']:
             regressions.append(f'{titre} : colonnes {a["colonnes"]} avant, {p["colonnes"]} après')
+        elif titre.startswith('Erreurs de collecte'):
+            if p['lignes']:
+                regressions.append(f'{titre} : {a["lignes"]} ligne(s) avant, {p["lignes"]} après')
         elif a['lignes'] and not p['lignes']:
             regressions.append(f'{titre} : {a["lignes"]} ligne(s) avant, aucune après')
         elif not a['lignes'] and not p['lignes']:
             vides.append(titre)
-    return regressions, vides
+        if p and not p['erreur']:
+            renommages_appliques += [f'{titre} : {c} → {renommages[c]}' for c in a['colonnes'] if c in renommages and renommages[c] in p['colonnes']]
+    return regressions, vides, renommages_appliques
+
+
+def renommage(texte):
+    ancienne, egal, nouvelle = texte.partition('=')
+    if not (ancienne and egal and nouvelle):
+        raise argparse.ArgumentTypeError(f'ANCIENNE=NOUVELLE attendu : {texte}')
+    return ancienne, nouvelle
 
 
 def lire(chemin):
@@ -84,6 +99,8 @@ if __name__ == '__main__':
     commande_comparer = commandes.add_parser('comparer')
     commande_comparer.add_argument('avant')
     commande_comparer.add_argument('apres')
+    commande_comparer.add_argument('--colonne-renommee', type=renommage, action='append', default=[], metavar='ANCIENNE=NOUVELLE',
+                                   help='colonne renommée entre les deux relevés, répétable')
     arguments = analyse.parse_args()
     if arguments.commande == 'releve':
         resultat = releve(arguments.base, arguments.depuis, arguments.jusqu_a)
@@ -93,7 +110,9 @@ if __name__ == '__main__':
         if en_erreur:
             print(f'ATTENTION : {en_erreur} panneau(x) sur {len(resultat)} en erreur dans ce relevé', file=sys.stderr)
         sys.exit(0)
-    regressions, vides = comparer(lire(arguments.avant), lire(arguments.apres))
+    regressions, vides, renommages_appliques = comparer(lire(arguments.avant), lire(arguments.apres), dict(arguments.colonne_renommee))
+    for renommage_applique in renommages_appliques:
+        print(f'colonne renommée : {renommage_applique}')
     for titre in vides:
         print(f'vide des deux côtés : {titre}')
     for regression in regressions:
