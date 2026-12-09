@@ -14,7 +14,7 @@ pass-emploi-elastic-agent-perf   ← cette app (1 seule instance)
         ├── Intégration Redis → Redis de l'api (redis-api-prod : info, keyspace, key sur les files Bull)
         ├── Intégration Redis → Redis de connect (redis-connect-prod : info, keyspace)
         ├── Intégration PostgreSQL → base de l'api (postgresql-api-prod : database, bgwriter)
-        ├── SQL Input ×7 → statistiques des requêtes, des index, des tables, sessions et verrous de la base de l'api
+        ├── SQL Input ×8 → statistiques des requêtes, des index, des tables, sessions, verrous et droits du lecteur de la base de l'api
         ├── Intégration Custom API (CEL) → API Scalingo /stats (mémoire des conteneurs)
         └── Intégration Custom API (CEL) → API des bases Scalingo /metrics (instances des bases)
 ```
@@ -86,12 +86,13 @@ Choix portés par les modèles (`modeles/`), à ne pas défaire :
 
 ## PostgreSQL et statistiques SQL
 
-Une intégration PostgreSQL et sept SQL Input, toutes sur la même URL et le même
+Une intégration PostgreSQL et huit SQL Input, toutes sur la même URL et le même
 utilisateur. Chaque SQL Input appelle une fonction du schéma `supervision` de la
 base de l'api (`select * from supervision.<fonction>();`) : le texte des requêtes
-SQL vit dans l'api, les fichiers d'ici ne portent que l'appel. Si les colonnes
-d'une fonction changent, répercuter dans [`verifier.sh`](integrations/postgresql/verifier.sh)
-et dans les dashboards.
+SQL vit dans l'api, les fichiers d'ici ne portent que l'appel. Seule exception,
+`postgresql-droits-lecteur-<env>` : le contrôle des droits n'appartient pas au
+contrôlé. Si les colonnes d'une fonction changent, répercuter dans
+[`verifier.sh`](integrations/postgresql/verifier.sh) et dans les dashboards.
 
 | Intégration                      | Package    | Dataset                                                 | Réglages                                                                                                                                                                                                            |
 |----------------------------------|------------|---------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -103,6 +104,7 @@ et dans les dashboards.
 | `postgresql-activite-<env>`      | SQL Input  | `sql.postgresql_activite`                               | appel de `supervision.activite()` ([`integrations/postgresql/activite.sql`](integrations/postgresql/activite.sql)), *Period* `1m`                                                                                                            |
 | `postgresql-verrous-<env>`       | SQL Input  | `sql.postgresql_verrous`                                | appel de `supervision.verrous()` ([`integrations/postgresql/verrous.sql`](integrations/postgresql/verrous.sql)), *Period* `1m` : une ligne par paire session bloquée / session qui bloque, modèle de requête sans valeur |
 | `postgresql-sessions-<env>`      | SQL Input  | `sql.postgresql_sessions`                               | appel de `supervision.sessions_par_etat()` ([`integrations/postgresql/sessions_par_etat.sql`](integrations/postgresql/sessions_par_etat.sql)), *Period* `1m` : nombre de sessions par état, sans texte de requête (remplace le flux `activity`) |
+| `postgresql-droits-lecteur-<env>` | SQL Input | `sql.postgresql_droits_lecteur`                         | requête SQL lancée par le lecteur lui-même, sans fonction ([`integrations/postgresql/droits_lecteur.sql`](integrations/postgresql/droits_lecteur.sql)), *Period* `1h` : une ligne par droit effectif (`table`, `sequence`, `fonction`, `role`, `attribut`), l'empreinte (`md5`) de chaque fonction de `supervision` et une ligne `releve`, preuve de vie. Une fonction de l'api se ferait modifier par qui elle contrôle. Objets des extensions exclus (PostGIS : `tiger`, `topology`, `spatial_ref_sys`), sinon l'alerte sonnerait en permanence |
 
 Les SQL Input sont de type **Metrics** : le dataset doit donner
 `metrics-sql.<dataset>-default`, sinon ni rétention ni dashboards. Périodes :

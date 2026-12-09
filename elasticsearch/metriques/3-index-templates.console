@@ -71,6 +71,7 @@ POST metrics-sql.postgresql_index_hygiene-default/_rollover
 POST metrics-sql.postgresql_activite-default/_rollover
 POST metrics-sql.postgresql_verrous-default/_rollover
 POST metrics-sql.postgresql_sessions-default/_rollover
+POST metrics-sql.postgresql_droits_lecteur-default/_rollover
 POST logs-scalingo.database_stats-default/_rollover
 
 # Elastic Agent — logs internes
