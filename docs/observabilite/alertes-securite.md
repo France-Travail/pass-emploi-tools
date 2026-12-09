@@ -74,15 +74,18 @@ une ligne par droit, l'empreinte du code de chaque fonction de `supervision`, et
 une ligne de relevé, preuve de vie. Le contrôle n'est pas une fonction de
 l'api : elle se ferait modifier par qui elle contrôle.
 
-- **S4a** sonne sur tout droit autre que l'exécution d'une fonction de
-  `supervision`, relevé dans les 70 dernières minutes : un relevé horaire, plus
-  son délai d'ingestion, sans quoi un relevé en retard rétablirait l'alerte
-  avant de la relancer. Aucun rôle n'est attendu :
+- **S4a** sonne sur tout droit autre que l'exécution des sept fonctions de
+  `supervision` qu'interrogent les intégrations, nommées une à une dans la
+  règle : une fonction ajoutée à `supervision` et ouverte au lecteur la fait
+  sonner tant qu'on ne l'y a pas ajoutée. Droit relevé dans les 70 dernières
+  minutes : un relevé horaire, plus son délai d'ingestion, sans quoi un relevé
+  en retard rétablirait l'alerte avant de la relancer. Aucun rôle n'est attendu :
   Scalingo a refusé `pg_read_all_stats` au lecteur. `CREATE` sur le schéma
   `public` vient d'une base montée depuis PostgreSQL 14 ou avant, où tout rôle
   peut y créer. Le message liste au plus 50 droits.
 - **S4b** sonne quand une même fonction a deux empreintes en 2 h, soit sur deux
   relevés : attendu après une release de l'api qui touche `supervision`, dont on
-  relit alors la migration. Une fonction ajoutée ou retirée ne la déclenche pas.
+  relit alors la migration. Une fonction ajoutée ou retirée ne la déclenche pas :
+  ajoutée et ouverte au lecteur, c'est S4a qui sonne.
 - **S4c** sonne sans aucun relevé depuis 2 h : un relevé manqué ou ingéré en
   retard ne suffit pas. Sans elle, une collecte arrêtée ferait taire S4a et S4b.

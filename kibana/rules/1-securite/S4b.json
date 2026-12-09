@@ -22,7 +22,8 @@
       ]
     },
     "resultat": {
-      "ligne": "`{0}` : {1} empreintes, la nouvelle relevée à {2}"
+      "ligne": "`{0}` : {1} empreintes, la nouvelle relevée à {2}",
+      "vide": "Plus qu'une empreinte par fonction à la relecture : l'ancienne est peut-être sortie des 2 h."
     }
   },
   "name": "Pass Emploi - Prod - Fonction de supervision de la base de l'api modifiée",
