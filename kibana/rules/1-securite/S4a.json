@@ -38,7 +38,7 @@
   ],
   "artifacts": {
     "investigation_guide": {
-      "blob": "## Ce que signale l'alerte\n\nLe relevé horaire des droits de `supervision_elastic`, le lecteur de la base de l'api de prod qu'utilise l'Elastic Agent, a trouvé dans la dernière heure un droit hors de l'exécution des fonctions de `supervision` : table, séquence, fonction d'un autre schéma, rôle, attribut du rôle, `CREATE` sur un schéma ou sur la base. Le lecteur ne doit lire la base qu'au travers de ces fonctions : un droit de plus lui ouvre des données personnelles, ou l'écriture. Aucune ligne `role` n'est attendue. Le message liste au plus 50 droits.\n\n## À vérifier\n\n1. Retirer les droits en trop : `scalingo --region osc-secnum-fr1 --app pass-emploi-api-prod run node scripts/restreindre-lecteur-supervision.js`\n2. Pour `schema` `public` `CREATE`, une base montée depuis PostgreSQL 14 ou avant, où tout rôle peut créer dans `public` : `REVOKE CREATE ON SCHEMA public FROM PUBLIC`, lancé par l'utilisateur de l'app\n3. Qui a donné le droit : une migration récente de l'api (`GRANT`, `ALTER DEFAULT PRIVILEGES`), sinon une commande lancée à la main sur la base ; le relevé suivant, dans l'heure, ne doit plus rien lister\n\n## Documentation\n\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
+      "blob": "## Ce que signale l'alerte\n\nLe relevé horaire des droits de `supervision_elastic`, le lecteur de la base de l'api de prod qu'utilise l'Elastic Agent, a trouvé dans les 70 dernières minutes (un relevé, plus son délai d'ingestion) un droit hors de l'exécution des fonctions de `supervision` : table, séquence, fonction d'un autre schéma, rôle, attribut du rôle, `CREATE` sur un schéma ou sur la base. Le lecteur ne doit lire la base qu'au travers de ces fonctions : un droit de plus lui ouvre des données personnelles, ou l'écriture. Aucune ligne `role` n'est attendue. Le message liste au plus 50 droits.\n\n## À vérifier\n\n1. Retirer les droits en trop : `scalingo --region osc-secnum-fr1 --app pass-emploi-api-prod run node scripts/restreindre-lecteur-supervision.js`\n2. Pour `schema` `public` `CREATE`, une base montée depuis PostgreSQL 14 ou avant, où tout rôle peut créer dans `public` : `REVOKE CREATE ON SCHEMA public FROM PUBLIC`, lancé par l'utilisateur de l'app\n3. Qui a donné le droit : une migration récente de l'api (`GRANT`, `ALTER DEFAULT PRIVILEGES`), sinon une commande lancée à la main sur la base ; le relevé suivant, dans l'heure, ne doit plus rien lister\n\n## Documentation\n\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
     },
     "dashboards": []
   },
@@ -51,8 +51,8 @@
       "esql": "FROM metrics-sql.postgresql_droits_lecteur-*\n| WHERE labels.base == \"postgresql-api-prod\"\n| WHERE sql.metrics.type IN (\"table\", \"sequence\", \"role\", \"attribut\", \"schema\", \"base\")\n     OR (sql.metrics.type == \"fonction\" AND NOT STARTS_WITH(sql.metrics.objet, \"supervision.\"))\n| STATS BY sql.metrics.type, sql.metrics.objet, sql.metrics.detail\n| SORT sql.metrics.type, sql.metrics.objet\n| LIMIT 50"
     },
     "timeField": "@timestamp",
-    "timeWindowSize": 1,
-    "timeWindowUnit": "h",
+    "timeWindowSize": 70,
+    "timeWindowUnit": "m",
     "threshold": [
       0
     ],

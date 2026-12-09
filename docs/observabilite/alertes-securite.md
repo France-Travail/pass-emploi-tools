@@ -75,7 +75,9 @@ une ligne de relevé, preuve de vie. Le contrôle n'est pas une fonction de
 l'api : elle se ferait modifier par qui elle contrôle.
 
 - **S4a** sonne sur tout droit autre que l'exécution d'une fonction de
-  `supervision`, relevé dans la dernière heure. Aucun rôle n'est attendu :
+  `supervision`, relevé dans les 70 dernières minutes : un relevé horaire, plus
+  son délai d'ingestion, sans quoi un relevé en retard rétablirait l'alerte
+  avant de la relancer. Aucun rôle n'est attendu :
   Scalingo a refusé `pg_read_all_stats` au lecteur. `CREATE` sur le schéma
   `public` vient d'une base montée depuis PostgreSQL 14 ou avant, où tout rôle
   peut y créer. Le message liste au plus 50 droits.
