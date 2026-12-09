@@ -29,6 +29,18 @@ le nom de la base (`…-perf`) ou de l'agent (`…-elastic-agent-perf-…`). Un 
 qui change d'adresse, ou la perf, se règle en modifiant ces requêtes dans Kibana,
 puis en réexportant le fichier.
 
+Les dashboards des bases sont générés par `dashboards/generer-dashboards-bases.py` (`python3 -I`, mode d'emploi en
+tête du script). Avant de changer ce qui alimente le dashboard PostgreSQL (utilisateur de l'agent, requêtes de
+collecte), relever les données de chaque panneau, puis recommencer après et comparer :
+
+```bash
+export ES_URL=… ES_API_KEY=…   # clé en lecture
+python3 -I kibana/dashboards/controler-dashboards-bases.py releve --base postgresql-api-prod --depuis <ISO> --jusqu-a <ISO> > avant.json
+python3 -I kibana/dashboards/controler-dashboards-bases.py comparer avant.json apres.json   # code 1 : panneau vidé, colonnes changées ou en erreur
+```
+
+Les deux relevés se font sur une fenêtre de même durée, et les panneaux vides des deux côtés sont listés sans faire échouer la comparaison.
+
 ## Sessions Discover
 
 Chaque session est le lien « À vérifier » d'une alerte : elle ouvre directement
