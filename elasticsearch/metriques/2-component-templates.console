@@ -572,7 +572,7 @@ PUT _component_template/metrics-sql.postgresql_sessions@custom
 }
 
 # Droits du lecteur de la base de l'api, relevés par le lecteur lui-même : une ligne par droit
-# (table, séquence, fonction, rôle, attribut), une empreinte par fonction de supervision, une ligne releve.
+# (table, séquence, fonction, rôle, attribut, CREATE sur un schéma ou la base), une empreinte par fonction de supervision, une ligne releve.
 PUT _component_template/metrics-sql.postgresql_droits_lecteur@custom
 {
   "template": {

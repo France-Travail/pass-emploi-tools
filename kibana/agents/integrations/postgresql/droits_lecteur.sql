@@ -46,5 +46,14 @@ cross join lateral (values ('superuser', r.rolsuper), ('createrole', r.rolcreate
                            ('bypassrls', r.rolbypassrls), ('replication', r.rolreplication)) as a (attribut, actif)
 where r.rolname = current_user and a.actif
 union all
+select 'schema', n.nspname::text, 'CREATE'
+from pg_namespace n
+where n.nspname not like 'pg\_%' and n.nspname <> 'information_schema'
+  and not exists (select 1 from pg_depend d where d.classid = 'pg_namespace'::regclass and d.objid = n.oid and d.deptype = 'e')
+  and has_schema_privilege(current_user, n.oid, 'CREATE')
+union all
+select 'base', current_database()::text, 'CREATE'
+where has_database_privilege(current_user, current_database(), 'CREATE')
+union all
 select 'releve', current_user::text, ''
 order by type, objet;
