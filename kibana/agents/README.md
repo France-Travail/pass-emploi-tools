@@ -35,19 +35,22 @@ prochaine poussée écrase la modification et « verifier » la signale.
 ```bash
 cd kibana/agents
 python3 -I generer-integrations.py                      # génère generated/<env>/, sans réseau ni secret
-python3 -I generer-integrations.py pousser --env perf   # FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY (écriture Fleet)
+python3 -I generer-integrations.py pousser --env perf   # FLEET_SCALINGO_API_TOKEN, SUPERVISION_PG_MOT_DE_PASSE, KIBANA_URL, ES_API_KEY (écriture Fleet)
 python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY (lecture)
 ```
 
 - **Générer** écrit un fichier par intégration dans `generated/<env>/`, à
   commiter ; les repères `@@…@@` (hôtes, mots de passe, identifiants d'addon,
   quotas des plans, date de l'autorité) y restent.
-- **Pousser** lit dans Scalingo l'hôte, le port, l'utilisateur et le mot de
-  passe de chaque base (`SCALINGO_POSTGRESQL_URL`, `SCALINGO_REDIS_URL` de
-  l'app), son addon, son plan, son réglage *Force TLS* et la date de l'autorité
+- **Pousser** lit dans Scalingo l'hôte, le port et le nom de la base PostgreSQL
+  (`SCALINGO_POSTGRESQL_URL` de l'app), l'hôte, le port et le mot de passe de
+  chaque Redis (`SCALINGO_REDIS_URL`), son addon, son plan, son réglage *Force TLS* et la date de l'autorité
   de certification, remplit les repères à la volée et crée ou met à jour chaque
-  intégration par son nom. Les mots de passe vont dans les secrets Fleet ; rien
-  de secret n'est écrit ni affiché. Une base illisible dans Scalingo est
+  intégration par son nom. La base PostgreSQL est lue avec le rôle en lecture
+  seule `supervision_elastic`, jamais avec l'utilisateur de l'app : son mot de
+  passe n'est pas dans Scalingo, il vient de `SUPERVISION_PG_MOT_DE_PASSE`. Les
+  mots de passe vont dans les secrets Fleet ; rien de secret n'est écrit ni
+  affiché. Une base illisible dans Scalingo est
   signalée et sautée, les autres sont poussées. **Rien n'est jamais supprimé.**
 - **Vérifier** compare Fleet aux fichiers générés, policy de rattachement
   comprise, et liste, sans échouer, les intégrations de la policy que le script
@@ -63,6 +66,11 @@ Clés :
   dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
   écrire, si le jeton appartient à un autre compte : un jeton personnel dans
   Fleet arrête la supervision quand son compte s'en va ;
+- `SUPERVISION_PG_MOT_DE_PASSE` : le mot de passe de `supervision_elastic` pour
+  l'environnement poussé, Bitwarden « Supervision PostgreSQL lecteur <env> ».
+  Une valeur à la fois, donc une poussée par environnement. Requis seulement
+  si l'environnement a une base `postgresql` dans `bases.json` ; absent, la
+  poussée s'arrête avant toute lecture de Scalingo et toute écriture ;
 - `ES_API_KEY` : une clé qui peut écrire dans Fleet (`feature_fleet.all`,
   `feature_fleetv2.all`) pour pousser, en lecture suffit pour vérifier.
 
@@ -87,7 +95,7 @@ Choix portés par les modèles (`modeles/`), à ne pas défaire :
 ## PostgreSQL et statistiques SQL
 
 Une intégration PostgreSQL et huit SQL Input, toutes sur la même URL et le même
-utilisateur. Chaque SQL Input appelle une fonction du schéma `supervision` de la
+utilisateur, `supervision_elastic`. Chaque SQL Input appelle une fonction du schéma `supervision` de la
 base de l'api (`select * from supervision.<fonction>();`) : le texte des requêtes
 SQL vit dans l'api, les fichiers d'ici ne portent que l'appel. Seule exception,
 `postgresql-droits-lecteur-<env>` : le contrôle des droits n'appartient pas au
