@@ -550,8 +550,7 @@ PUT _component_template/metrics-sql.postgresql_verrous@custom
   }
 }
 
-# Sessions de la base de l'api par état (supervision.sessions_par_etat), une ligne par état et par relevé.
-# Remplace le flux postgresql.activity : aucun texte de requête.
+# Sessions de la base de l'api par état (supervision.sessions_par_etat), une ligne par état et par relevé, aucun texte de requête.
 PUT _component_template/metrics-sql.postgresql_sessions@custom
 {
   "template": {
