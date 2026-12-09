@@ -18,6 +18,9 @@ Détail : [alertes de sécurité](alertes-securite.md).
 | S2b | Une app subit-elle une attaque par déni de service (pic de trafic et de 5xx à la fois) ? | 🚨 | ES\|QL sur `logs-alertes-scalingo-staging-default`, `logs-alertes-scalingo-perf-default` | monitoring-staging | Scalingo - Hors-Prod - Suspicion d'attaque DDoS |
 | S3a | Notre limite de débit bloque-t-elle des requêtes ? | ⚠️ | ES\|QL sur `logs-prod-default` | monitoring-securite | Pass Emploi - Prod - Limite de débit déclenchée |
 | S3b | Notre limite de débit bloque-t-elle des requêtes ? | ⚠️ | ES\|QL sur `logs-staging-default` | monitoring-staging | Pass Emploi - Hors-Prod - Limite de débit déclenchée |
+| S4a | Le lecteur de la base de l'api a-t-il plus de droits que ses fonctions ? | 🚨 | ES\|QL sur `metrics-sql.postgresql_droits_lecteur-*` | monitoring-securite | Pass Emploi - Prod - Droits en trop du lecteur de la base de l'api |
+| S4b | Le code d'une fonction de supervision a-t-il changé ? | ⚠️ | ES\|QL sur `metrics-sql.postgresql_droits_lecteur-*` | monitoring-securite | Pass Emploi - Prod - Fonction de supervision de la base de l'api modifiée |
+| S4c | Les droits du lecteur de la base de l'api ne sont-ils plus relevés ? | ⚠️ | KQL sur `metrics-sql.postgresql_droits_lecteur-*` | monitoring-securite | Pass Emploi - Prod - Droits du lecteur de la base de l'api non relevés |
 
 ## Applicatives
 
@@ -111,6 +114,7 @@ Ce qui écrit chaque index lu par une règle, et où lire comment un document y 
 | `metrics-elastic_agent.*`, `logs-elastic_agent.*` | Elastic Agent, sur lui-même | [savoir qu'un agent a décroché](infra/pilotage.md#savoir-quun-agent-a-décroché) | M8a, M8b |
 | `logs-scalingo.container_stats-default` | Elastic Agent, intégration Custom API sur l'API Scalingo | [mémoire des conteneurs](../../kibana/agents/README.md#mémoire-des-conteneurs-scalingo-intégration-custom-api) | M9a, M9b, M14 |
 | `logs-scalingo.database_stats-default` | Elastic Agent, intégration Custom API sur l'API des bases Scalingo | [intégrations de l'agent dédié](../../kibana/agents/README.md) | M14 |
+| `metrics-sql.postgresql_droits_lecteur-*` | Elastic Agent, SQL Input lancé par le lecteur de la base de l'api sur ses propres droits | [intégrations de l'agent dédié](../../kibana/agents/README.md#postgresql-et-statistiques-sql) | S4a, S4b, S4c |
 | sondes Heartbeat | Heartbeat | [disponibilité](infra/collecte/metriques/disponibilite.md) | A8, A9, A10, A11 |
 | `tchap-expiration-bot` | date posée à la main au renouvellement du compte | [runbook](runbooks/runbook-tchap-expiration-bot.md) | expiration-bot |
 | index internes | Elasticsearch et Kibana eux-mêmes | — | M10, tchap-envoi-echec |

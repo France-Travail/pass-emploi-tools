@@ -341,3 +341,207 @@ POST kbn:/api/alerting/rule/ca1bf3e3-1959-4d98-8b2f-23fdf6d5f455
     }
   ]
 }
+
+# S4a — Le lecteur de la base de l'api a-t-il plus de droits que ses fonctions ?
+DELETE kbn:/api/alerting/rule/7d1f4e82-d220-4241-a036-1afb89e6dee2
+POST kbn:/api/alerting/rule/7d1f4e82-d220-4241-a036-1afb89e6dee2
+{
+  "name": "Pass Emploi - Prod - Droits en trop du lecteur de la base de l'api",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "critical",
+    "prod",
+    "securite",
+    "postgresql"
+  ],
+  "artifacts": {
+    "investigation_guide": {
+      "blob": "## Ce que signale l'alerte\n\nLe relevé horaire des droits de `supervision_elastic`, le lecteur de la base de l'api de prod qu'utilise l'Elastic Agent, a trouvé dans la dernière heure un droit hors de l'exécution des fonctions de `supervision` : table, séquence, fonction d'un autre schéma, rôle, attribut du rôle, `CREATE` sur un schéma ou sur la base. Le lecteur ne doit lire la base qu'au travers de ces fonctions : un droit de plus lui ouvre des données personnelles, ou l'écriture. Aucune ligne `role` n'est attendue. Le message liste au plus 50 droits.\n\n## À vérifier\n\n1. Retirer les droits en trop : `scalingo --region osc-secnum-fr1 --app pass-emploi-api-prod run node scripts/restreindre-lecteur-supervision.js`\n2. Pour `schema` `public` `CREATE`, une base montée depuis PostgreSQL 14 ou avant, où tout rôle peut créer dans `public` : `REVOKE CREATE ON SCHEMA public FROM PUBLIC`, lancé par l'utilisateur de l'app\n3. Qui a donné le droit : une migration récente de l'api (`GRANT`, `ALTER DEFAULT PRIVILEGES`), sinon une commande lancée à la main sur la base ; le relevé suivant, dans l'heure, ne doit plus rien lister\n\n## Documentation\n\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
+    },
+    "dashboards": []
+  },
+  "schedule": {
+    "interval": "10m"
+  },
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": """FROM metrics-sql.postgresql_droits_lecteur-*
+| WHERE labels.base == "postgresql-api-prod"
+| WHERE sql.metrics.type IN ("table", "sequence", "role", "attribut", "schema", "base")
+     OR (sql.metrics.type == "fonction" AND NOT STARTS_WITH(sql.metrics.objet, "supervision."))
+| STATS BY sql.metrics.type, sql.metrics.objet, sql.metrics.detail
+| SORT sql.metrics.type, sql.metrics.objet
+| LIMIT 50"""
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 1,
+    "timeWindowUnit": "h",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 100,
+    "groupBy": "all"
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-monitoring-securite",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}
+
+# S4b — Le code d'une fonction de supervision a-t-il changé ?
+DELETE kbn:/api/alerting/rule/b72bc019-7b7e-414d-9e11-cedbb8dc7f63
+POST kbn:/api/alerting/rule/b72bc019-7b7e-414d-9e11-cedbb8dc7f63
+{
+  "name": "Pass Emploi - Prod - Fonction de supervision de la base de l'api modifiée",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "high",
+    "prod",
+    "securite",
+    "postgresql"
+  ],
+  "artifacts": {
+    "investigation_guide": {
+      "blob": "## Ce que signale l'alerte\n\nUne fonction de `supervision`, celles qu'exécute `supervision_elastic`, le lecteur de la base de l'api de prod, a deux empreintes de son code (`md5`) sur les 2 dernières heures, soit deux relevés horaires : son code a changé. Attendu après une release de l'api qui touche `supervision`. Une fonction ajoutée ou retirée ne la déclenche pas.\n\n## À vérifier\n\n1. Une release de l'api a-t-elle touché `supervision` : sa migration doit porter le changement ; la relire, la fonction ne doit renvoyer ni donnée des tables ni valeur des requêtes\n2. Sans release : la fonction a été modifiée à la main sur la base ; chercher qui, et remettre le code de la dernière migration de l'api\n\n## Documentation\n\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
+    },
+    "dashboards": []
+  },
+  "schedule": {
+    "interval": "15m"
+  },
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": """FROM metrics-sql.postgresql_droits_lecteur-*
+| WHERE labels.base == "postgresql-api-prod" AND sql.metrics.type == "empreinte"
+| STATS relevee_a = MIN(@timestamp) BY sql.metrics.objet, sql.metrics.detail
+| STATS empreintes = COUNT(*), nouvelle_empreinte = MAX(relevee_a) BY sql.metrics.objet
+| WHERE empreintes > 1
+| KEEP sql.metrics.objet, empreintes, nouvelle_empreinte"""
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 2,
+    "timeWindowUnit": "h",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 100,
+    "groupBy": "all"
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-monitoring-securite",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}
+
+# S4c — Les droits du lecteur de la base de l'api ne sont-ils plus relevés ?
+# Fenêtre de 2 h pour un relevé horaire : un relevé manqué ou en retard d'ingestion ne suffit pas.
+# À déployer une fois l'intégration postgresql-droits-lecteur-prod poussée : sans relevé, la règle sonne.
+DELETE kbn:/api/alerting/rule/7131d4ad-6d30-4421-a1a3-b4a50cc3966a
+POST kbn:/api/alerting/rule/7131d4ad-6d30-4421-a1a3-b4a50cc3966a
+{
+  "name": "Pass Emploi - Prod - Droits du lecteur de la base de l'api non relevés",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "high",
+    "prod",
+    "securite",
+    "postgresql"
+  ],
+  "artifacts": {
+    "investigation_guide": {
+      "blob": "## Ce que signale l'alerte\n\nAucun relevé des droits de `supervision_elastic`, le lecteur de la base de l'api de prod, depuis 2 h, soit deux relevés horaires manqués : les alertes sur ses droits en trop (S4a) et sur le code de ses fonctions (S4b) sont aveugles.\n\n## À vérifier\n\n1. L'agent dédié de prod est-il en service : Fleet → Agents ; hors service, la règle [Elastic Agent - Prod - Agent en défaut](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/management/insightsAndAlerting/triggersActions/rule/bbb9d642-f012-4747-8154-49162245a364) sonne aussi\n2. Les autres collectes de la base échouent-elles aussi : le panneau « Erreurs de collecte » du dashboard [[Pass Emploi] Bases de données - PostgreSQL](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/66b0c0ac-d034-489b-ab0a-7b07539074ff). Toutes : le mot de passe de `supervision_elastic` a changé, pousser avec `SUPERVISION_PG_MOT_DE_PASSE` ; seule `postgresql-droits-lecteur-prod` : sa requête échoue, lire son erreur\n3. Fleet a-t-il divergé du repo : `python3 -I generer-integrations.py verifier --env prod`, depuis `kibana/agents/`\n\n## Dashboards\n\n- [[Pass Emploi] Bases de données - PostgreSQL](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/66b0c0ac-d034-489b-ab0a-7b07539074ff)\n\n## Documentation\n\n- [Fleet → Agents](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/fleet/agents)\n- [Intégrations Fleet de l'agent dédié](https://github.com/France-Travail/pass-emploi-tools/blob/master/kibana/agents/README.md#générer-pousser-vérifier)\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
+    },
+    "dashboards": [
+      {
+        "id": "66b0c0ac-d034-489b-ab0a-7b07539074ff"
+      }
+    ]
+  },
+  "schedule": {
+    "interval": "15m"
+  },
+  "params": {
+    "searchConfiguration": {
+      "query": {
+        "query": "labels.base : \"postgresql-api-prod\" and sql.metrics.type : \"releve\"",
+        "language": "kuery"
+      },
+      "index": {
+        "id": "c58a2ac6-332b-47b8-a9f6-f83f10a0dc71",
+        "title": "metrics-sql.postgresql_droits_lecteur-*",
+        "timeFieldName": "@timestamp",
+        "sourceFilters": [],
+        "fieldFormats": {},
+        "runtimeFieldMap": {},
+        "allowNoIndex": false,
+        "name": "metrics-sql.postgresql_droits_lecteur-*",
+        "allowHidden": false,
+        "managed": false
+      }
+    },
+    "timeField": "@timestamp",
+    "searchType": "searchSource",
+    "timeWindowSize": 2,
+    "timeWindowUnit": "h",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": "<=",
+    "size": 100,
+    "aggType": "count",
+    "groupBy": "all",
+    "termSize": 5,
+    "excludeHitsFromPreviousRun": false,
+    "sourceFields": []
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-monitoring-securite",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}

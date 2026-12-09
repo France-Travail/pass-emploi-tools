@@ -1,0 +1,119 @@
+{
+  "_id": "7131d4ad-6d30-4421-a1a3-b4a50cc3966a",
+  "_question": "Les droits du lecteur de la base de l'api ne sont-ils plus relevés ?",
+  "_commentaire": [
+    "# Fenêtre de 2 h pour un relevé horaire : un relevé manqué ou en retard d'ingestion ne suffit pas.",
+    "# À déployer une fois l'intégration postgresql-droits-lecteur-prod poussée : sans relevé, la règle sonne."
+  ],
+  "_message": {
+    "titre": "**Droits du lecteur de la base de l'api non relevés — prod** — aucun relevé depuis 2 h : les alertes S4a et S4b sont aveugles.",
+    "gravite": "avertissement",
+    "sections": [
+      {
+        "titre": "À vérifier",
+        "lignes": [
+          "1. L'agent dédié de prod est-il en service : Fleet → Agents ; hors service, la règle [Elastic Agent - Prod - Agent en défaut](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/management/insightsAndAlerting/triggersActions/rule/bbb9d642-f012-4747-8154-49162245a364) sonne aussi",
+          "2. Les autres collectes de la base échouent-elles aussi : le panneau « Erreurs de collecte » du dashboard [[Pass Emploi] Bases de données - PostgreSQL](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/66b0c0ac-d034-489b-ab0a-7b07539074ff). Toutes : le mot de passe de `supervision_elastic` a changé, pousser avec `SUPERVISION_PG_MOT_DE_PASSE` ; seule `postgresql-droits-lecteur-prod` : sa requête échoue, lire son erreur",
+          "3. Fleet a-t-il divergé du repo : `python3 -I generer-integrations.py verifier --env prod`, depuis `kibana/agents/`"
+        ]
+      }
+    ],
+    "liens": {
+      "Dashboards": [
+        {
+          "nom": "[Pass Emploi] Bases de données - PostgreSQL",
+          "url": "https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/66b0c0ac-d034-489b-ab0a-7b07539074ff"
+        }
+      ],
+      "Fleet": [
+        {
+          "nom": "Fleet → Agents",
+          "url": "https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/fleet/agents"
+        }
+      ],
+      "Documentation": [
+        {
+          "nom": "Intégrations Fleet de l'agent dédié",
+          "url": "https://github.com/France-Travail/pass-emploi-tools/blob/master/kibana/agents/README.md#générer-pousser-vérifier"
+        },
+        {
+          "nom": "Alertes de sécurité",
+          "url": "https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md"
+        }
+      ]
+    }
+  },
+  "name": "Pass Emploi - Prod - Droits du lecteur de la base de l'api non relevés",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "high",
+    "prod",
+    "securite",
+    "postgresql"
+  ],
+  "artifacts": {
+    "investigation_guide": {
+      "blob": "## Ce que signale l'alerte\n\nAucun relevé des droits de `supervision_elastic`, le lecteur de la base de l'api de prod, depuis 2 h, soit deux relevés horaires manqués : les alertes sur ses droits en trop (S4a) et sur le code de ses fonctions (S4b) sont aveugles.\n\n## À vérifier\n\n1. L'agent dédié de prod est-il en service : Fleet → Agents ; hors service, la règle [Elastic Agent - Prod - Agent en défaut](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/management/insightsAndAlerting/triggersActions/rule/bbb9d642-f012-4747-8154-49162245a364) sonne aussi\n2. Les autres collectes de la base échouent-elles aussi : le panneau « Erreurs de collecte » du dashboard [[Pass Emploi] Bases de données - PostgreSQL](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/66b0c0ac-d034-489b-ab0a-7b07539074ff). Toutes : le mot de passe de `supervision_elastic` a changé, pousser avec `SUPERVISION_PG_MOT_DE_PASSE` ; seule `postgresql-droits-lecteur-prod` : sa requête échoue, lire son erreur\n3. Fleet a-t-il divergé du repo : `python3 -I generer-integrations.py verifier --env prod`, depuis `kibana/agents/`\n\n## Dashboards\n\n- [[Pass Emploi] Bases de données - PostgreSQL](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/dashboards#/view/66b0c0ac-d034-489b-ab0a-7b07539074ff)\n\n## Documentation\n\n- [Fleet → Agents](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/fleet/agents)\n- [Intégrations Fleet de l'agent dédié](https://github.com/France-Travail/pass-emploi-tools/blob/master/kibana/agents/README.md#générer-pousser-vérifier)\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
+    },
+    "dashboards": [
+      {
+        "id": "66b0c0ac-d034-489b-ab0a-7b07539074ff"
+      }
+    ]
+  },
+  "schedule": {
+    "interval": "15m"
+  },
+  "params": {
+    "searchConfiguration": {
+      "query": {
+        "query": "labels.base : \"postgresql-api-prod\" and sql.metrics.type : \"releve\"",
+        "language": "kuery"
+      },
+      "index": {
+        "id": "c58a2ac6-332b-47b8-a9f6-f83f10a0dc71",
+        "title": "metrics-sql.postgresql_droits_lecteur-*",
+        "timeFieldName": "@timestamp",
+        "sourceFilters": [],
+        "fieldFormats": {},
+        "runtimeFieldMap": {},
+        "allowNoIndex": false,
+        "name": "metrics-sql.postgresql_droits_lecteur-*",
+        "allowHidden": false,
+        "managed": false
+      }
+    },
+    "timeField": "@timestamp",
+    "searchType": "searchSource",
+    "timeWindowSize": 2,
+    "timeWindowUnit": "h",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": "<=",
+    "size": 100,
+    "aggType": "count",
+    "groupBy": "all",
+    "termSize": 5,
+    "excludeHitsFromPreviousRun": false,
+    "sourceFields": []
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-monitoring-securite",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}

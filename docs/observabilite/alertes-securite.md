@@ -7,6 +7,8 @@ dans `logs-alertes-github-default`) et sur une **suspicion d'attaque par déni
 de service**, lue dans les alertes de métriques Scalingo (cf.
 [collecte par webhook](infra/collecte/webhooks/README.md)) : aucune des deux ne
 dépend des logs des apps. Seule la **limite de débit déclenchée** (S3) les lit.
+Les **droits du lecteur de la base de l'api** (S4) se lisent dans un relevé de
+l'Elastic Agent.
 
 Liste, gravités, sources et salons : [catalogue des alertes](catalogue-alertes.md) ;
 cette page en donne le pourquoi et le calibrage.
@@ -59,3 +61,26 @@ montre l'état courant.
 Les champs `labels.rate_limit*` sont déclarés d'avance dans le mapping
 ([`2-component-templates.console`](../../elasticsearch/logs/2-component-templates.console)) :
 sans eux, la requête ES|QL échoue tant qu'aucune limite n'a refusé de requête.
+
+## S4a / S4b / S4c — Droits et fonctions du lecteur de la base de l'api
+
+**Objectif** : que le lecteur en lecture seule de la base de l'api, dont le mot
+de passe est confié à Fleet, ne lise que ce qu'exposent les fonctions de
+`supervision`, et que le code de ces fonctions ne change pas sans qu'on le voie.
+
+Chaque heure, l'agent lance avec ce lecteur une requête qui relève ses propres
+droits ([intégrations de l'agent dédié](../../kibana/agents/README.md#postgresql-et-statistiques-sql)) :
+une ligne par droit, l'empreinte du code de chaque fonction de `supervision`, et
+une ligne de relevé, preuve de vie. Le contrôle n'est pas une fonction de
+l'api : elle se ferait modifier par qui elle contrôle.
+
+- **S4a** sonne sur tout droit autre que l'exécution d'une fonction de
+  `supervision`, relevé dans la dernière heure. Aucun rôle n'est attendu :
+  Scalingo a refusé `pg_read_all_stats` au lecteur. `CREATE` sur le schéma
+  `public` vient d'une base montée depuis PostgreSQL 14 ou avant, où tout rôle
+  peut y créer. Le message liste au plus 50 droits.
+- **S4b** sonne quand une même fonction a deux empreintes en 2 h, soit sur deux
+  relevés : attendu après une release de l'api qui touche `supervision`, dont on
+  relit alors la migration. Une fonction ajoutée ou retirée ne la déclenche pas.
+- **S4c** sonne sans aucun relevé depuis 2 h : un relevé manqué ou ingéré en
+  retard ne suffit pas. Sans elle, une collecte arrêtée ferait taire S4a et S4b.
