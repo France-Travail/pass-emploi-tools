@@ -69,7 +69,8 @@ Clés :
   écrire, si le jeton appartient à un autre compte : un jeton personnel dans
   Fleet arrête la supervision quand son compte s'en va ;
 - `SUPERVISION_PG_MOT_DE_PASSE` : le mot de passe de `supervision_elastic` pour
-  l'environnement poussé, Bitwarden « Supervision PostgreSQL lecteur <env> ».
+  l'environnement poussé, Bitwarden « PostgreSQL pass-emploi-api-<env> - User
+  supervision pour Fleet ».
   Une valeur à la fois, donc une poussée par environnement. Requis seulement
   si l'environnement a une base `postgresql` dans `bases.json` ; absent, la
   poussée s'arrête avant toute lecture de Scalingo et toute écriture ;
