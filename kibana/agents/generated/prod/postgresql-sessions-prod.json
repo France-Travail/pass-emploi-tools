@@ -1,0 +1,36 @@
+{
+  "_avertissement": "⚠️ FICHIER GÉNÉRÉ par kibana/agents/generer-integrations.py : NE PAS LE MODIFIER, il serait écrasé. Modifier bases.json, requetes-sql.json, modeles/ ou integrations/, puis lancer python3 -I kibana/agents/generer-integrations.py. Les repères @@…@@ sont remplis par « pousser », depuis Scalingo.",
+  "description": "Généré par kibana/agents/generer-integrations.py",
+  "inputs": {
+    "sql-sql/metrics": {
+      "enabled": true,
+      "streams": {
+        "sql.sql": {
+          "enabled": true,
+          "vars": {
+            "data_stream.dataset": "sql.postgresql_sessions",
+            "data_stream.type": "metrics",
+            "driver": "postgres",
+            "hosts": [
+              "@@URL_AVEC_IDENTIFIANTS@@"
+            ],
+            "merge_results": false,
+            "period": "1m",
+            "processors": "- add_fields:\n    target: labels\n    fields:\n      base: postgresql-api-prod\n",
+            "sql_queries": "- query: |\n    select * from supervision.sessions_par_etat();\n  response_format: table\n",
+            "ssl": ""
+          }
+        }
+      }
+    }
+  },
+  "name": "postgresql-sessions-prod",
+  "namespace": "",
+  "package": {
+    "name": "sql",
+    "version": "1.2.0"
+  },
+  "policy_ids": [
+    "9d009fa8-7a42-418c-ad47-ef1ceb196552"
+  ]
+}

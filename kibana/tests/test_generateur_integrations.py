@@ -1,11 +1,11 @@
 """Lancer depuis la racine du repo : python3 -I -m unittest discover -s kibana/tests -v
 Chaque test travaille sur une copie de agents/ dans un répertoire temporaire : il ne modifie jamais le repo.
 """
-import filecmp, json, os, shutil, subprocess, sys, tempfile, unittest
+import filecmp, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 AGENTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'agents')
-ATTENDUES_PROD = ['postgresql-activite-prod', 'postgresql-api-prod', 'postgresql-index-hygiene-prod',
-                  'postgresql-index-stats-prod', 'postgresql-statements-prod', 'postgresql-table-stats-prod',
+ATTENDUES_PROD = ['postgresql-activite-prod', 'postgresql-api-prod', 'postgresql-droits-lecteur-prod', 'postgresql-index-hygiene-prod',
+                  'postgresql-index-stats-prod', 'postgresql-sessions-prod', 'postgresql-statements-prod', 'postgresql-table-stats-prod',
                   'postgresql-verrous-prod', 'redis-api-prod', 'redis-connect-prod', 'scalingo-database-stats-prod']
 
 
@@ -41,7 +41,8 @@ class TestGenerateurIntegrations(unittest.TestCase):
             copie.generer()
             for nom, fichier in (('statements', 'statements'), ('index-stats', 'index_stats'), ('table-stats', 'table_stats'),
                                  ('index-hygiene', 'index_hygiene'), ('activite', 'activite'),
-                                 ('verrous', 'verrous')):
+                                 ('verrous', 'verrous'), ('sessions', 'sessions_par_etat'),
+                                 ('droits-lecteur', 'droits_lecteur')):
                 with self.subTest(nom):
                     integration = json.load(open(copie.chemin('generated', 'prod', f'postgresql-{nom}-prod.json')))
                     flux = integration['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']
@@ -49,6 +50,57 @@ class TestGenerateurIntegrations(unittest.TestCase):
                     self.assertIn(attendue.strip().splitlines()[0], flux['sql_queries'])
                     self.assertEqual([l.strip() for l in flux['sql_queries'].splitlines()[1:-1] if l.strip()],
                                      [l.strip() for l in attendue.splitlines() if l.strip()])
+
+    def test_activity_desactive(self):
+        with CopieDesAgents() as copie:
+            copie.generer()
+            for env in ('prod', 'perf'):
+                integration = json.load(open(copie.chemin('generated', env, f'postgresql-api-{env}.json')))
+                flux = integration['inputs']['postgresql-postgresql/metrics']['streams']['postgresql.activity']
+                with self.subTest(env):
+                    self.assertFalse(flux['enabled'])
+
+    def test_sql_input_appelle_une_fonction(self):
+        with CopieDesAgents() as copie:
+            copie.generer()
+            for env in ('prod', 'perf'):
+                for nom in copie.generees(env):
+                    if not re.match(r'postgresql-(?!api-|droits-lecteur-)', nom):
+                        continue
+                    integration = json.load(open(copie.chemin('generated', env, nom + '.json')))
+                    requetes = integration['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']['sql_queries']
+                    corps = [l.strip() for l in requetes.splitlines() if l.strip() and not l.strip().startswith(('- query:', 'response_format:'))]
+                    with self.subTest(f'{env}/{nom}'):
+                        self.assertEqual(len(corps), 1)
+                        self.assertRegex(corps[0], r'^select \* from supervision\.[a-z_]+\(\);$')
+
+    def test_sessions_generee(self):
+        with CopieDesAgents() as copie:
+            copie.generer()
+            for env in ('prod', 'perf'):
+                integration = json.load(open(copie.chemin('generated', env, f'postgresql-sessions-{env}.json')))
+                flux = integration['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']
+                with self.subTest(env):
+                    self.assertEqual(flux['data_stream.dataset'], 'sql.postgresql_sessions')
+                    self.assertEqual(flux['period'], '1m')
+
+    def test_droits_lecteur_genere(self):
+        with CopieDesAgents() as copie:
+            copie.generer()
+            for env in ('prod', 'perf'):
+                with open(copie.chemin('generated', env, f'postgresql-droits-lecteur-{env}.json')) as fichier:
+                    flux = json.load(fichier)['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']
+                with self.subTest(env):
+                    self.assertEqual(flux['data_stream.dataset'], 'sql.postgresql_droits_lecteur')
+                    self.assertEqual(flux['period'], '1h')
+
+    def test_droits_lecteur_exclut_extensions(self):
+        with CopieDesAgents() as copie:
+            copie.generer()
+            with open(copie.chemin('generated', 'prod', 'postgresql-droits-lecteur-prod.json')) as fichier:
+                requete = json.load(fichier)['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']['sql_queries']
+            self.assertRegex(requete, r"deptype\s*=\s*'e'")
+            self.assertNotRegex(requete, r'from supervision\.')
 
     def test_aucun_secret_ni_hote(self):
         with CopieDesAgents() as copie:

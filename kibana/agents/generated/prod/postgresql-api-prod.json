@@ -14,10 +14,9 @@
       "enabled": true,
       "streams": {
         "postgresql.activity": {
-          "enabled": true,
+          "enabled": false,
           "vars": {
-            "period": "1m",
-            "processors": "- add_fields:\n    target: labels\n    fields:\n      base: postgresql-api-prod\n"
+            "period": "1m"
           }
         },
         "postgresql.bgwriter": {

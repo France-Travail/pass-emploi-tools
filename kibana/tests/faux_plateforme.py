@@ -22,6 +22,7 @@ class Plateforme:
     def __init__(self, mot_de_passe='s3cr3t-test'):
         self.appels = []
         self.integrations = []
+        self.corps_envoyes = {}
         self.refus_fleet = False
         self.compte = 'pass-emploi-tech'
         self.apps = {
@@ -93,6 +94,7 @@ class Plateforme:
                 if chemin == '/api/fleet/package_policies':
                     corps = self.corps()
                     plateforme.appels.append(('POST', chemin, corps['name']))
+                    plateforme.corps_envoyes[corps['name']] = json.loads(json.dumps(corps))
                     if plateforme.refus_fleet:
                         return self.repondre(400, {'message': 'refus : ' + json.dumps(corps)})
                     if self.refus_comme_fleet(corps):
@@ -106,6 +108,7 @@ class Plateforme:
                 if m := re.fullmatch(r'/api/fleet/package_policies/([^/]+)', chemin):
                     corps = self.corps()
                     plateforme.appels.append(('PUT', chemin, corps['name']))
+                    plateforme.corps_envoyes[corps['name']] = json.loads(json.dumps(corps))
                     if plateforme.refus_fleet:
                         return self.repondre(400, {'message': 'refus : ' + json.dumps(corps)})
                     if self.refus_comme_fleet(corps):

@@ -33,10 +33,10 @@ concurrency:
 
 env:
   SCALINGO_REGION: osc-secnum-fr1
-  APPS_WEB: pass-emploi-connect-perf pass-emploi-api-perf mock-externes-perf pass-emploi-logstash-perf pass-emploi-elastic-agent-perf
+  APPS_WEB: pass-emploi-connect-perf pass-emploi-api-perf mock-externes-perf pass-emploi-logstash-perf
   # Le worker de l'api, allumé par perf-job-archivage.yml, exécuterait les crons planifiés
   # toute la nuit : il s'éteint ici, mais le réveil ne le rallume pas.
-  APPS_WORKER: pass-emploi-logstash-process-perf pass-emploi-api-perf
+  APPS_WORKER: pass-emploi-logstash-process-perf pass-emploi-api-perf pass-emploi-elastic-agent-perf
 
 jobs:
   scale-down:
