@@ -163,18 +163,18 @@ def generees(env):
     return {f[:-5]: json_de('generated', env, f) for f in sorted(os.listdir(dossier)) if f.endswith('.json')}
 
 
-def reperes_de_base(nom, type_, info, pem, mot_de_passe_lecteur):
+def reperes_de_base(nom, type_, info, pem, mot_de_passe_supervision_pg):
     if type_ == 'postgresql':
         adresse = f"{info['hote']}:{info['port']}/{info['base_de_donnees']}?sslmode=verify-full&sslrootcert=/app/certs/postgresql-ca.pem"
-        identifiants = f"{quote(LECTEUR_POSTGRESQL, safe='')}:{quote(mot_de_passe_lecteur, safe='')}@"
+        identifiants = f"{quote(UTILISATEUR_SUPERVISION_PG, safe='')}:{quote(mot_de_passe_supervision_pg, safe='')}@"
         return {'URL_SANS_IDENTIFIANTS': 'postgres://' + adresse, 'URL_AVEC_IDENTIFIANTS': 'postgres://' + identifiants + adresse,
-                'UTILISATEUR': LECTEUR_POSTGRESQL, 'MOT_DE_PASSE': mot_de_passe_lecteur}
+                'UTILISATEUR': UTILISATEUR_SUPERVISION_PG, 'MOT_DE_PASSE': mot_de_passe_supervision_pg}
     ssl_ = 'ssl.certificate_authorities: |\n' + ''.join('  ' + l for l in pem.splitlines(True)) if info['force_tls'] else ''
     return {'HOTE_PORT': f"{info['hote']}:{info['port']}", 'MOT_DE_PASSE': info['mot_de_passe'], 'SSL': ssl_}
 
 
 COMPTE_TECHNIQUE = 'pass-emploi-tech'
-LECTEUR_POSTGRESQL = 'supervision_elastic'
+UTILISATEUR_SUPERVISION_PG = 'supervision_elastic'
 
 
 def variables_d_environnement(*noms):
@@ -191,10 +191,10 @@ def pousser(env):
     bases, erreurs = bases_de(env, json_de('bases.json')[env])
     if erreurs:
         sys.exit('\n'.join(erreurs))
-    mot_de_passe_lecteur = None
+    mot_de_passe_supervision_pg = None
     if any(type_ == 'postgresql' for _, type_, _ in bases):
-        mot_de_passe_lecteur, = variables_d_environnement('SUPERVISION_PG_MOT_DE_PASSE')
-        SECRETS.add(mot_de_passe_lecteur)
+        mot_de_passe_supervision_pg, = variables_d_environnement('SUPERVISION_PG_MOT_DE_PASSE')
+        SECRETS.add(mot_de_passe_supervision_pg)
     echecs = 0
     try:
         plateforme = scalingo_.Scalingo(token)
@@ -217,7 +217,7 @@ def pousser(env):
             continue
         SECRETS.add(info['mot_de_passe'])
         infos[nom] = info
-        reperes[nom] = reperes_de_base(nom, type_, info, pem, mot_de_passe_lecteur)
+        reperes[nom] = reperes_de_base(nom, type_, info, pem, mot_de_passe_supervision_pg)
         reperes_cel.update({f'ADDON_ID:{nom}': info['addon_id'], f'DISQUE_INCLUS:{nom}': info['disque_inclus_octets'],
                             f'CONNEXIONS_MAX:{nom}': info['connexions_max']})
     base_postgresql = next((nom for nom, t, _ in bases if t == 'postgresql'), None)

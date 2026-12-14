@@ -11,7 +11,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 GENERE = os.path.join(os.path.dirname(SCRIPT), 'generated', 'perf')
 MOT_DE_PASSE_ADDONS = 'test-mdp-addons-9x'
 MOT_DE_PASSE_APP_PG = 'test-mdp-app-pg-4k'
-MOT_DE_PASSE_LECTEUR = 'test-mdp@lecteur-7q'
+MOT_DE_PASSE_SUPERVISION_PG = 'test-mdp@supervision-pg-7q'
 
 
 class TestPousserIntegrations(unittest.TestCase):
@@ -23,7 +23,7 @@ class TestPousserIntegrations(unittest.TestCase):
         url = self.plateforme.url
         env = {**{k: v for k, v in os.environ.items() if k != 'KIBANA_FLEET_API_KEY'}, 'FLEET_SCALINGO_API_TOKEN': 'token-fleet', 'SCALINGO_API_URL': url,
                'SCALINGO_AUTH_URL': url + '/v1/tokens/exchange', 'SCALINGO_DB_API_URL': url,
-               'KIBANA_URL': url, 'ES_API_KEY': 'cle-elastic', 'SUPERVISION_PG_MOT_DE_PASSE': MOT_DE_PASSE_LECTEUR}
+               'KIBANA_URL': url, 'ES_API_KEY': 'cle-elastic', 'SUPERVISION_PG_MOT_DE_PASSE': MOT_DE_PASSE_SUPERVISION_PG}
         env = {k: v for k, v in env.items() if k not in sans}
         return subprocess.run([sys.executable, '-I', SCRIPT, *args], capture_output=True, text=True, env=env, timeout=60)
 
@@ -84,25 +84,25 @@ class TestPousserIntegrations(unittest.TestCase):
         self.plateforme.apps['pass-emploi-api-perf']['variables']['SCALINGO_POSTGRESQL_URL'] = (
             f'postgres://pa_back_perf:{MOT_DE_PASSE_APP_PG}@pg.exemple:30001/pa_back_perf?sslmode=prefer')
 
-    def test_pousse_le_lecteur_pas_l_utilisateur_de_l_app(self):
+    def test_pousse_l_utilisateur_de_supervision_pg_pas_celui_de_l_app(self):
         self.base_pg_avec_mot_de_passe_distinct()
         sortie = self.lancer('pousser', '--env', 'perf')
         self.assertEqual(sortie.returncode, 0, sortie.stderr)
         variables = self.plateforme.corps_envoyes['postgresql-api-perf']['inputs']['postgresql-postgresql/metrics']['vars']
         self.assertEqual(variables['username'], 'supervision_elastic')
-        self.assertEqual(variables['password'], MOT_DE_PASSE_LECTEUR)
+        self.assertEqual(variables['password'], MOT_DE_PASSE_SUPERVISION_PG)
         self.assertEqual(variables['hosts'], ['postgres://pg.exemple:30001/pa_back_perf?sslmode=verify-full&sslrootcert=/app/certs/postgresql-ca.pem'])
         sql = [c for n, c in self.plateforme.corps_envoyes.items() if c.get('package', {}).get('name') == 'sql']
         self.assertTrue(sql)
         for corps in sql:
             hote = corps['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']['hosts'][0]
-            self.assertTrue(hote.startswith(f"postgres://supervision_elastic:{quote(MOT_DE_PASSE_LECTEUR, safe='')}@pg.exemple:30001/pa_back_perf?"), hote)
+            self.assertTrue(hote.startswith(f"postgres://supervision_elastic:{quote(MOT_DE_PASSE_SUPERVISION_PG, safe='')}@pg.exemple:30001/pa_back_perf?"), hote)
         tout = json.dumps(self.plateforme.corps_envoyes)
         self.assertNotIn(MOT_DE_PASSE_APP_PG, tout)
         self.assertNotIn(quote(MOT_DE_PASSE_APP_PG, safe=''), tout)
         self.assertNotIn('pa_back_perf:', tout)
 
-    def test_arrete_sans_mot_de_passe_du_lecteur(self):
+    def test_arrete_sans_mot_de_passe_de_supervision_pg(self):
         sortie = self.lancer('pousser', '--env', 'perf', sans=('SUPERVISION_PG_MOT_DE_PASSE',))
         self.assertNotEqual(sortie.returncode, 0)
         self.assertIn('SUPERVISION_PG_MOT_DE_PASSE', sortie.stderr)
@@ -110,13 +110,13 @@ class TestPousserIntegrations(unittest.TestCase):
         self.assertEqual(self.ecritures('PUT') + self.ecritures('POST'), [])
         self.assertEqual(self.plateforme.appels, [])
 
-    def test_mot_de_passe_du_lecteur_jamais_affiche(self):
+    def test_mot_de_passe_de_supervision_pg_jamais_affiche(self):
         self.base_pg_avec_mot_de_passe_distinct()
         for refus in (False, True):
             self.plateforme.refus_fleet = refus
             sortie = self.lancer('pousser', '--env', 'perf')
             affichage = sortie.stdout + sortie.stderr
-            for secret in (MOT_DE_PASSE_LECTEUR, quote(MOT_DE_PASSE_LECTEUR, safe=''), MOT_DE_PASSE_APP_PG):
+            for secret in (MOT_DE_PASSE_SUPERVISION_PG, quote(MOT_DE_PASSE_SUPERVISION_PG, safe=''), MOT_DE_PASSE_APP_PG):
                 self.assertNotIn(secret, affichage)
         self.assertNotEqual(sortie.returncode, 0)
 
