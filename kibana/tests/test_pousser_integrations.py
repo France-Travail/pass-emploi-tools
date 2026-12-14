@@ -9,14 +9,14 @@ import faux_plateforme
 
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'agents', 'generer-integrations.py')
 GENERE = os.path.join(os.path.dirname(SCRIPT), 'generated', 'perf')
-MOT_DE_PASSE = 's3cr3t-test'
-MOT_DE_PASSE_APP_PG = 'mdp-app-pg-9x'
-MOT_DE_PASSE_LECTEUR = 'lect@s3cr3t-7q'
+MOT_DE_PASSE_ADDONS = 'test-mdp-addons-9x'
+MOT_DE_PASSE_APP_PG = 'test-mdp-app-pg-4k'
+MOT_DE_PASSE_LECTEUR = 'test-mdp@lecteur-7q'
 
 
 class TestPousserIntegrations(unittest.TestCase):
     def setUp(self):
-        self.plateforme = faux_plateforme.Plateforme(MOT_DE_PASSE)
+        self.plateforme = faux_plateforme.Plateforme(MOT_DE_PASSE_ADDONS)
         self.addCleanup(self.plateforme.arreter)
 
     def lancer(self, *args, sans=()):
@@ -55,7 +55,7 @@ class TestPousserIntegrations(unittest.TestCase):
         self.lancer('pousser', '--env', 'perf')
         redis = next(i for i in self.plateforme.integrations if i['name'] == 'redis-api-perf')
         self.assertEqual(redis['inputs']['redis-redis/metrics']['vars']['hosts'], ['redis-api.exemple:30002'])
-        self.assertEqual(redis['inputs']['redis-redis/metrics']['vars']['password'], MOT_DE_PASSE)
+        self.assertEqual(redis['inputs']['redis-redis/metrics']['vars']['password'], MOT_DE_PASSE_ADDONS)
         self.assertNotIn('_avertissement', redis)
         cel = next(i for i in self.plateforme.integrations if i['name'] == 'scalingo-database-stats-perf')
         etat = cel['inputs']['cel-cel']['streams']['cel.cel']['vars']['state']
@@ -77,7 +77,7 @@ class TestPousserIntegrations(unittest.TestCase):
         self.plateforme.refus_fleet = True
         sortie = self.lancer('pousser', '--env', 'perf')
         self.assertNotEqual(sortie.returncode, 0)
-        self.assertNotIn(MOT_DE_PASSE, sortie.stdout + sortie.stderr)
+        self.assertNotIn(MOT_DE_PASSE_ADDONS, sortie.stdout + sortie.stderr)
         self.assertNotIn('token-scalingo', sortie.stdout + sortie.stderr)
 
     def base_pg_avec_mot_de_passe_distinct(self):
@@ -172,11 +172,11 @@ class TestPousserIntegrations(unittest.TestCase):
         self.pousse_sans_connect(self.lancer('pousser', '--env', 'perf'))
 
     def test_schema_inattendu_isole_la_base(self):
-        self.redis_connect(f'http://user:{MOT_DE_PASSE}@redis-connect.exemple:30003')
+        self.redis_connect(f'http://user:{MOT_DE_PASSE_ADDONS}@redis-connect.exemple:30003')
         self.pousse_sans_connect(self.lancer('pousser', '--env', 'perf'))
 
     def test_rediss_accepte(self):
-        self.redis_connect(f'rediss://user:{MOT_DE_PASSE}@redis-connect.exemple:30003')
+        self.redis_connect(f'rediss://user:{MOT_DE_PASSE_ADDONS}@redis-connect.exemple:30003')
         self.assertEqual(self.lancer('pousser', '--env', 'perf').returncode, 0)
         self.assertIn('redis-connect-perf', self.ecritures('POST'))
 
@@ -242,9 +242,9 @@ class TestMasquage(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('generer_integrations', SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        module.SECRETS.add(MOT_DE_PASSE)
-        erreur = urllib.error.HTTPError('http://fleet', 400, 'Bad Request', {}, io.BytesIO(('x' * 495 + MOT_DE_PASSE).encode()))
-        self.assertNotIn(MOT_DE_PASSE[:5], module.masquer(module.detail(erreur)))
+        module.SECRETS.add(MOT_DE_PASSE_ADDONS)
+        erreur = urllib.error.HTTPError('http://fleet', 400, 'Bad Request', {}, io.BytesIO(('x' * 495 + MOT_DE_PASSE_ADDONS).encode()))
+        self.assertNotIn(MOT_DE_PASSE_ADDONS[:5], module.masquer(module.detail(erreur)))
 
 if __name__ == '__main__':
     unittest.main()
