@@ -31,8 +31,7 @@ Monitors définis dans `heartbeat.template.yml` :
 | Variable                 | Description                                              |
 |---------------------------|-----------------------------------------------------------|
 | `ELASTICSEARCH_HOST`      | Hôte Elasticsearch (Elastic Cloud)                         |
-| `ELASTICSEARCH_USER`      | Utilisateur d'écriture Elasticsearch                       |
-| `ELASTICSEARCH_PASSWORD`  | Mot de passe associé                                       |
+| `ELASTICSEARCH_API_KEY`   | Clé API d'écriture, au format `id:api_key` (cf. « Clé API ») |
 | `API_SERVICE_NAME`        | Nom logique du service API (identifiant + libellé monitor)|
 | `API_URL`                 | URL à surveiller pour l'API                                |
 | `FRONT_SERVICE_NAME`      | Nom logique du service front                               |
@@ -47,3 +46,35 @@ Monitors définis dans `heartbeat.template.yml` :
   `.buildpacks`) requis par Scalingo pour valider le déploiement.
 - **Buildpacks** (dans l'ordre) : `apt-buildpack` (installe `gettext-base` pour
   `envsubst`, cf. `Aptfile`) → `heartbeat-buildpack` → `nginx-buildpack`.
+
+## Clé API
+
+Heartbeat écrit avec sa propre clé, limitée à l'écriture des documents dans
+`heartbeat-*`. Elle ne gère ni template ni ILM (`setup.*.enabled: false`). À créer
+dans Kibana → Dev Tools :
+
+```
+POST /_security/api_key
+{
+  "name": "heartbeat-prod",
+  "role_descriptors": {
+    "heartbeat_ecriture": {
+      "cluster": ["monitor"],
+      "indices": [{ "names": ["heartbeat-*"], "privileges": ["create_doc", "auto_configure"] }]
+    }
+  },
+  "metadata": { "app": "pass-emploi-heartbeat-prod" }
+}
+```
+
+`ELASTICSEARCH_API_KEY` vaut `<id>:<api_key>` de la réponse, pas la valeur
+`encoded` (refusée par Heartbeat). Une clé refusée ou révoquée se voit dans les
+logs de l'app (« events were dropped ») et déclenche l'alerte M15.
+
+## Monter de version
+
+`HEARTBEAT_VERSION` fixe la version, et Heartbeat écrit dans le data stream
+`heartbeat-<version>`. Comme il ne crée plus son template, une nouvelle version
+doit l'avoir avant le déploiement, sinon ses écritures sont refusées : lancer
+une fois `heartbeat setup --index-management` avec une clé qui a
+`manage_index_templates` et `manage_ilm`, puis déployer.
