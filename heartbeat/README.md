@@ -47,7 +47,7 @@ Monitors définis dans `heartbeat.template.yml` :
 - **Process** : type **`web`** (`Procfile`) — expose un port HTTP (nginx,
   `.buildpacks`) requis par Scalingo pour valider le déploiement.
 - **Buildpacks** (dans l'ordre) : `apt-buildpack` (installe `gettext-base` pour
-  `envsubst`, cf. `Aptfile`) → [`elastic-beats-buildpack`](https://github.com/France-Travail/elastic-beats-buildpack)
+  `envsubst`, cf. `Aptfile`) → [`elastic-beats-buildpack`](https://github.com/France-Travail/elastic-beats-buildpack), figé sur un tag dans `.buildpacks`,
   (installe Heartbeat depuis l'archive officielle d'Elastic, lanceur `./bin/heartbeat`)
   → `nginx-buildpack`.
 
