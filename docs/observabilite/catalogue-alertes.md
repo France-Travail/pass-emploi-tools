@@ -80,6 +80,7 @@ Détail : [alertes de la stack](infra/alertes-stack-observabilite.md).
 | M10 | L'ILM échoue-t-il, ou un index vit-il sous une policy qui ne supprime rien ? | ⚠️ | ES\|QL sur `.ds-ilm-history-7-*` | o11y-production | Elasticsearch - ILM en échec ou policy sans suppression |
 | M13 | Un événement externe (webhook) a-t-il été rejeté à l'indexation ? | ⚠️ | KQL sur `logs-alertes-scalingo-prod-default::failures`, `logs-alertes-scalingo-staging-default::failures`, `logs-alertes-scalingo-perf-default::failures`, `logs-alertes-github-default::failures` | o11y-production | Événements externes - Payload rejeté (failure store) |
 | M14 | Les intégrations Scalingo de l'agent dédié n'arrivent-elles plus à interroger Scalingo ? | ⚠️ | ES\|QL sur `logs-scalingo.container_stats-default`, `logs-scalingo.database_stats-default` | o11y-production | Elastic Agent - Prod - Intégrations Scalingo en erreur |
+| M15 | Heartbeat a-t-il cessé de relever la disponibilité de l'api, du web et de connect ? | 🚨 | ES\|QL sur `heartbeat-*` | o11y-production | Heartbeat - Prod - Aucun relevé de disponibilité |
 
 ## Tchap
 
@@ -115,7 +116,7 @@ Ce qui écrit chaque index lu par une règle, et où lire comment un document y 
 | `logs-scalingo.container_stats-default` | Elastic Agent, intégration Custom API sur l'API Scalingo | [mémoire des conteneurs](../../kibana/agents/README.md#mémoire-des-conteneurs-scalingo-intégration-custom-api) | M9a, M9b, M14 |
 | `logs-scalingo.database_stats-default` | Elastic Agent, intégration Custom API sur l'API des bases Scalingo | [intégrations de l'agent dédié](../../kibana/agents/README.md) | M14 |
 | `metrics-sql.postgresql_droits_lecteur-*` | Elastic Agent, SQL Input lancé par le lecteur de la base de l'api sur ses propres droits | [intégrations de l'agent dédié](../../kibana/agents/README.md#postgresql-et-statistiques-sql) | S4a, S4b, S4c |
-| sondes Heartbeat | Heartbeat | [disponibilité](infra/collecte/metriques/disponibilite.md) | A8, A9, A10, A11 |
+| sondes Heartbeat | Heartbeat | [disponibilité](infra/collecte/metriques/disponibilite.md) | A8, A9, A10, A11, M15 |
 | `tchap-expiration-bot` | date posée à la main au renouvellement du compte | [runbook](runbooks/runbook-tchap-expiration-bot.md) | expiration-bot |
 | index internes | Elasticsearch et Kibana eux-mêmes | — | M10, tchap-envoi-echec |
 

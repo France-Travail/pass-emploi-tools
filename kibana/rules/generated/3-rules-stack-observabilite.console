@@ -1836,3 +1836,56 @@ POST kbn:/api/alerting/rule/a29dc050-c4f9-43e9-b24f-7843258da060
     }
   ]
 }
+
+# M15 — Heartbeat a-t-il cessé de relever la disponibilité de l'api, du web et de connect ?
+# Les règles de disponibilité ne sonnent que sur un moniteur relevé en panne : sans aucun relevé, elles restent muettes.
+# Heartbeat relève toutes les 5 s ; 10 min sans un seul relevé ne laisse pas de place à un retard d'ingestion.
+DELETE kbn:/api/alerting/rule/7e357f8e-90b7-4db2-b4fa-0e0f4300a2e4
+POST kbn:/api/alerting/rule/7e357f8e-90b7-4db2-b4fa-0e0f4300a2e4
+{
+  "name": "Heartbeat - Prod - Aucun relevé de disponibilité",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "prod",
+    "o11y"
+  ],
+  "schedule": {
+    "interval": "5m"
+  },
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": """FROM heartbeat-*
+| STATS releves = COUNT(*)
+| WHERE releves == 0
+| KEEP releves"""
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "m",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 100,
+    "groupBy": "all"
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-o11y-production",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}
