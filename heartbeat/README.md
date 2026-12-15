@@ -78,7 +78,28 @@ logs de l'app (« events were dropped ») et déclenche l'alerte M15.
 
 La version est celle du paquet dans l'`Aptfile` (la variable `HEARTBEAT_VERSION`
 ne sert plus), et Heartbeat écrit dans le data stream `heartbeat-<version>`.
-Comme il ne crée plus son template, une nouvelle version doit l'avoir avant le
-déploiement, sinon ses écritures sont refusées : lancer une fois
-`heartbeat setup --index-management` avec une clé qui a `manage_index_templates`
-et `manage_ilm`, puis changer l'URL de l'`Aptfile` et déployer.
+Comme il ne crée plus son template, ses écritures sont refusées tant que celui
+de la nouvelle version n'existe pas. Le setup doit tourner avec le nouveau
+binaire, donc juste après le déploiement (relevés perdus entre les deux ; M15
+sonne au-delà de 10 min) :
+
+1. Créer dans Dev Tools une clé temporaire :
+   ```
+   POST /_security/api_key
+   {
+     "name": "heartbeat-setup-temporaire",
+     "expiration": "1h",
+     "role_descriptors": {
+       "heartbeat_setup": {
+         "cluster": ["monitor", "manage_index_templates", "manage_ilm"],
+         "indices": [{ "names": ["heartbeat-*"], "privileges": ["manage"] }]
+       }
+     }
+   }
+   ```
+2. Changer l'URL de l'`Aptfile`, déployer.
+3. Aussitôt, dans un conteneur ponctuel (la clé, `<id>:<api_key>`, saisie sans affichage) :
+   ```
+   read -rs K && scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod run -e "SETUP_API_KEY=$K" -- bash -c 'envsubst < heartbeat.template.yml > /tmp/heartbeat.yml && /app/.apt/usr/share/heartbeat/bin/heartbeat setup --index-management -c /tmp/heartbeat.yml --path.home /app/.apt/usr/share/heartbeat --path.data /tmp/heartbeat -E setup.template.enabled=true -E setup.ilm.enabled=true -E output.elasticsearch.api_key="$SETUP_API_KEY"'; unset K
+   ```
+4. Invalider la clé temporaire : `DELETE /_security/api_key` avec `{"name": "heartbeat-setup-temporaire"}`.
