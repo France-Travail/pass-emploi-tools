@@ -32,6 +32,8 @@ Monitors définis dans `heartbeat.template.yml` :
 |---------------------------|-----------------------------------------------------------|
 | `ELASTICSEARCH_HOST`      | Hôte Elasticsearch (Elastic Cloud)                         |
 | `ELASTICSEARCH_API_KEY`   | Clé API d'écriture, au format `id:api_key` (cf. « Clé API ») |
+| `ELASTIC_BEAT_TOOL`       | `heartbeat` : le Beat installé par le buildpack           |
+| `ELASTIC_BEAT_VERSION`    | Version de Heartbeat, lue à la construction (cf. « Monter de version ») |
 | `API_SERVICE_NAME`        | Nom logique du service API (identifiant + libellé monitor)|
 | `API_URL`                 | URL à surveiller pour l'API                                |
 | `FRONT_SERVICE_NAME`      | Nom logique du service front                               |
@@ -44,9 +46,10 @@ Monitors définis dans `heartbeat.template.yml` :
 
 - **Process** : type **`web`** (`Procfile`) — expose un port HTTP (nginx,
   `.buildpacks`) requis par Scalingo pour valider le déploiement.
-- **Buildpacks** (dans l'ordre) : `apt-buildpack` (installe, cf. `Aptfile`,
-  `gettext-base` pour `envsubst` et le paquet `.deb` officiel de Heartbeat) →
-  `nginx-buildpack`.
+- **Buildpacks** (dans l'ordre) : `apt-buildpack` (installe `gettext-base` pour
+  `envsubst`, cf. `Aptfile`) → [`elastic-beats-buildpack`](https://github.com/France-Travail/elastic-beats-buildpack)
+  (installe Heartbeat depuis l'archive officielle d'Elastic, lanceur `./bin/heartbeat`)
+  → `nginx-buildpack`.
 
 ## Clé API
 
@@ -76,8 +79,9 @@ logs de l'app (« events were dropped ») et déclenche l'alerte M15.
 
 ## Monter de version
 
-La version est celle du paquet dans l'`Aptfile` (la variable `HEARTBEAT_VERSION`
-ne sert plus), et Heartbeat écrit dans le data stream `heartbeat-<version>`.
+La version est celle de `ELASTIC_BEAT_VERSION` : la changer ne demande pas de
+commit, seulement un redéploiement. Heartbeat écrit dans le data stream
+`heartbeat-<version>`.
 Comme il ne crée plus son template, ses écritures sont refusées tant que celui
 de la nouvelle version n'existe pas. Le setup doit tourner avec le nouveau
 binaire, donc juste après le déploiement (relevés perdus entre les deux ; M15
@@ -97,9 +101,13 @@ sonne au-delà de 10 min) :
      }
    }
    ```
-2. Changer l'URL de l'`Aptfile`, déployer.
+2. Changer la version et redéployer :
+   ```
+   scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod env-set ELASTIC_BEAT_VERSION=<version>
+   scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod integration-link-manual-deploy master
+   ```
 3. Aussitôt, dans un conteneur ponctuel (la clé, `<id>:<api_key>`, saisie sans affichage) :
    ```
-   read -rs K && scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod run -e "SETUP_API_KEY=$K" -- bash -c 'envsubst < heartbeat.template.yml > /tmp/heartbeat.yml && /app/.apt/usr/share/heartbeat/bin/heartbeat setup --index-management -c /tmp/heartbeat.yml --path.home /app/.apt/usr/share/heartbeat --path.data /tmp/heartbeat -E setup.template.enabled=true -E setup.ilm.enabled=true -E output.elasticsearch.api_key="$SETUP_API_KEY"'; unset K
+   read -rs K && scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod run -e "SETUP_API_KEY=$K" -- bash -c 'envsubst < heartbeat.template.yml > /tmp/heartbeat.yml && ./bin/heartbeat setup --index-management -c /tmp/heartbeat.yml --path.data /tmp/heartbeat -E setup.template.enabled=true -E setup.ilm.enabled=true -E output.elasticsearch.api_key="$SETUP_API_KEY"'; unset K
    ```
 4. Invalider la clé temporaire : `DELETE /_security/api_key` avec `{"name": "heartbeat-setup-temporaire"}`.
