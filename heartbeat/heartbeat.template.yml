@@ -1,7 +1,11 @@
 output.elasticsearch:
   hosts: ["$ELASTICSEARCH_HOST"]
-  username: "$ELASTICSEARCH_USER"
-  password: "$ELASTICSEARCH_PASSWORD"
+  api_key: "$ELASTICSEARCH_API_KEY"
+
+# Le template et la policy ILM de heartbeat-<version> existent déjà : la clé n'a que le droit d'écrire des documents.
+# Une nouvelle version de Heartbeat crée un data stream sans template : voir « Monter de version » dans le README.
+setup.template.enabled: false
+setup.ilm.enabled: false
 
 heartbeat.scheduler:
   limit: 10

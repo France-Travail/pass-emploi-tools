@@ -118,7 +118,7 @@ versions_deployees() {
     -e 's/.*openjdk version "([0-9][0-9._]*)".*/java\t\1/p' \
     -e 's/.*Installing Logstash ([0-9][0-9.]*).*/logstash\t\1/p' \
     -e 's/.*Installing Elastic Agent ([0-9][0-9.]*).*/elastic-agent\t\1/p' \
-    -e 's/.*Downloading Heartbeat version ([0-9][0-9.]*).*/heartbeat\t\1/p' \
+    -e 's#.*Installed ([a-z]+) ([0-9][0-9.]*) into /app/.*#\1\t\2#p' \
     -e 's/.*Bundling Nginx ([0-9][0-9.]*).*/nginx\t\1/p' \
     -e 's#.*downloads\.metabase\.com/v([0-9][0-9.]*)/.*#metabase\t\1#p' \
     -e 's/.*Using keycloak version: ([0-9][0-9.]*).*/keycloak\t\1/p' \

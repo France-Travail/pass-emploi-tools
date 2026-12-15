@@ -1,0 +1,85 @@
+{
+  "_id": "7e357f8e-90b7-4db2-b4fa-0e0f4300a2e4",
+  "_question": "Heartbeat a-t-il cessé de relever la disponibilité de l'api, du web et de connect ?",
+  "_commentaire": [
+    "# Les règles de disponibilité ne sonnent que sur un moniteur relevé en panne : sans aucun relevé, elles restent muettes.",
+    "# Heartbeat relève toutes les 5 s ; 10 min sans un seul relevé ne laisse pas de place à un retard d'ingestion."
+  ],
+  "_message": {
+    "titre": "**Heartbeat muet — prod** — aucun relevé depuis 10 min : les alertes de disponibilité de l'api, du web et de connect sont aveugles.",
+    "gravite": "critique",
+    "sections": [
+      {
+        "titre": "À vérifier",
+        "lignes": [
+          "1. L'app tourne-t-elle : `pass-emploi-heartbeat-prod` dans le [dashboard Scalingo](https://dashboard.scalingo.com/apps), et ses logs ; « events were dropped » signifie qu'Elasticsearch refuse ses écritures",
+          "2. Écritures refusées : la clé API de Heartbeat (`ELASTICSEARCH_API_KEY`) a-t-elle été révoquée ou a-t-elle expiré, a-t-elle encore le droit d'écrire dans `heartbeat-*` : Stack Management → API keys",
+          "3. Les relevés reprennent-ils : [Observability → Uptime](https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/uptime)"
+        ]
+      }
+    ],
+    "liens": {
+      "Applications": [
+        {
+          "nom": "Observability → Uptime",
+          "url": "https://pass-emploi.kb.eu-west-3.aws.elastic-cloud.com/app/uptime"
+        },
+        {
+          "nom": "Dashboard Scalingo",
+          "url": "https://dashboard.scalingo.com/apps"
+        }
+      ],
+      "Documentation": [
+        {
+          "nom": "Heartbeat",
+          "url": "https://github.com/France-Travail/pass-emploi-tools/blob/master/heartbeat/README.md"
+        }
+      ]
+    },
+    "resultat": {
+      "ligne": "{0} relevé en 10 min"
+    }
+  },
+  "name": "Heartbeat - Prod - Aucun relevé de disponibilité",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "prod",
+    "o11y"
+  ],
+  "schedule": {
+    "interval": "5m"
+  },
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": "FROM heartbeat-*\n| STATS releves = COUNT(*)\n| WHERE releves == 0\n| KEEP releves"
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "m",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 100,
+    "groupBy": "all"
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-o11y-production",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}

@@ -239,7 +239,7 @@ SOURCES = [
     (r'metrics-sql\.postgresql_droits_lecteur-.*', '`metrics-sql.postgresql_droits_lecteur-*`',
      "Elastic Agent, SQL Input lancé par le lecteur de la base de l'api sur ses propres droits",
      '[intégrations de l\'agent dédié](../../kibana/agents/README.md#postgresql-et-statistiques-sql)'),
-    ('heartbeat', 'sondes Heartbeat', 'Heartbeat', '[disponibilité](infra/collecte/metriques/disponibilite.md)'),
+    (r'heartbeat(-.*)?', 'sondes Heartbeat', 'Heartbeat', '[disponibilité](infra/collecte/metriques/disponibilite.md)'),
     (r'tchap-expiration-bot', '`tchap-expiration-bot`', 'date posée à la main au renouvellement du compte',
      '[runbook](runbooks/runbook-tchap-expiration-bot.md)'),
     (r'\.ds-ilm-history-.*|\.workflows-executions', 'index internes', 'Elasticsearch et Kibana eux-mêmes', '—'),
