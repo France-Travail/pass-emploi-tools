@@ -4,5 +4,7 @@
   {"nom": "table-stats", "fichier": "table_stats.sql", "dataset": "sql.postgresql_table_stats", "periode": "10m"},
   {"nom": "index-hygiene", "fichier": "index_hygiene.sql", "dataset": "sql.postgresql_index_hygiene", "periode": "1h"},
   {"nom": "activite", "fichier": "activite.sql", "dataset": "sql.postgresql_activite", "periode": "1m"},
-  {"nom": "verrous", "fichier": "verrous.sql", "dataset": "sql.postgresql_verrous", "periode": "1m"}
+  {"nom": "verrous", "fichier": "verrous.sql", "dataset": "sql.postgresql_verrous", "periode": "1m"},
+  {"nom": "sessions", "fichier": "sessions_par_etat.sql", "dataset": "sql.postgresql_sessions", "periode": "1m"},
+  {"nom": "droits-lecteur", "fichier": "droits_lecteur.sql", "dataset": "sql.postgresql_droits_lecteur", "periode": "1h"}
 ]

@@ -115,6 +115,9 @@ def verifier_questions():
             raise SystemExit(f"{d['_dossier']}/{code}.json : « _question » attendue, une question terminée par « ? »")
         if not isinstance(d.get('_gravite', ''), str):
             raise SystemExit(f"{d['_dossier']}/{code}.json : « _gravite » : un texte, ou absente")
+        commentaire = d.get('_commentaire', [])
+        if not isinstance(commentaire, list) or not all(isinstance(l, str) and l.startswith('#') for l in commentaire):
+            raise SystemExit(f"{d['_dossier']}/{code}.json : « _commentaire » : une liste de lignes commençant par « # », ou absent")
 
 
 def verifier_messages():
@@ -233,6 +236,9 @@ SOURCES = [
     (r'logs-scalingo\.database_stats-default', '`logs-scalingo.database_stats-default`',
      "Elastic Agent, intégration Custom API sur l'API des bases Scalingo",
      '[intégrations de l\'agent dédié](../../kibana/agents/README.md)'),
+    (r'metrics-sql\.postgresql_droits_lecteur-.*', '`metrics-sql.postgresql_droits_lecteur-*`',
+     "Elastic Agent, SQL Input lancé par le lecteur de la base de l'api sur ses propres droits",
+     '[intégrations de l\'agent dédié](../../kibana/agents/README.md#postgresql-et-statistiques-sql)'),
     ('heartbeat', 'sondes Heartbeat', 'Heartbeat', '[disponibilité](infra/collecte/metriques/disponibilite.md)'),
     (r'tchap-expiration-bot', '`tchap-expiration-bot`', 'date posée à la main au renouvellement du compte',
      '[runbook](runbooks/runbook-tchap-expiration-bot.md)'),

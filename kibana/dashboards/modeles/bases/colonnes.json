@@ -33,7 +33,7 @@
       "date"
     ],
     [
-      "postgresql.activity.state",
+      "sql.metrics.etat",
       "keyword"
     ]
   ],

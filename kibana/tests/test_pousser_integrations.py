@@ -2,25 +2,28 @@
 « pousser » et « verifier » contre un faux Scalingo et un faux Fleet locaux (faux_plateforme.py).
 """
 import importlib.util, io, json, os, shutil, subprocess, sys, unittest, urllib.error
+from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import faux_plateforme
 
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'agents', 'generer-integrations.py')
 GENERE = os.path.join(os.path.dirname(SCRIPT), 'generated', 'perf')
-MOT_DE_PASSE = 's3cr3t-test'
+MOT_DE_PASSE_ADDONS = 'test-mdp-addons-9x'
+MOT_DE_PASSE_APP_PG = 'test-mdp-app-pg-4k'
+MOT_DE_PASSE_SUPERVISION_PG = 'test-mdp@supervision-pg-7q'
 
 
 class TestPousserIntegrations(unittest.TestCase):
     def setUp(self):
-        self.plateforme = faux_plateforme.Plateforme(MOT_DE_PASSE)
+        self.plateforme = faux_plateforme.Plateforme(MOT_DE_PASSE_ADDONS)
         self.addCleanup(self.plateforme.arreter)
 
     def lancer(self, *args, sans=()):
         url = self.plateforme.url
         env = {**{k: v for k, v in os.environ.items() if k != 'KIBANA_FLEET_API_KEY'}, 'FLEET_SCALINGO_API_TOKEN': 'token-fleet', 'SCALINGO_API_URL': url,
                'SCALINGO_AUTH_URL': url + '/v1/tokens/exchange', 'SCALINGO_DB_API_URL': url,
-               'KIBANA_URL': url, 'ES_API_KEY': 'cle-elastic'}
+               'KIBANA_URL': url, 'ES_API_KEY': 'cle-elastic', 'SUPERVISION_PG_MOT_DE_PASSE': MOT_DE_PASSE_SUPERVISION_PG}
         env = {k: v for k, v in env.items() if k not in sans}
         return subprocess.run([sys.executable, '-I', SCRIPT, *args], capture_output=True, text=True, env=env, timeout=60)
 
@@ -52,7 +55,7 @@ class TestPousserIntegrations(unittest.TestCase):
         self.lancer('pousser', '--env', 'perf')
         redis = next(i for i in self.plateforme.integrations if i['name'] == 'redis-api-perf')
         self.assertEqual(redis['inputs']['redis-redis/metrics']['vars']['hosts'], ['redis-api.exemple:30002'])
-        self.assertEqual(redis['inputs']['redis-redis/metrics']['vars']['password'], MOT_DE_PASSE)
+        self.assertEqual(redis['inputs']['redis-redis/metrics']['vars']['password'], MOT_DE_PASSE_ADDONS)
         self.assertNotIn('_avertissement', redis)
         cel = next(i for i in self.plateforme.integrations if i['name'] == 'scalingo-database-stats-perf')
         etat = cel['inputs']['cel-cel']['streams']['cel.cel']['vars']['state']
@@ -74,8 +77,48 @@ class TestPousserIntegrations(unittest.TestCase):
         self.plateforme.refus_fleet = True
         sortie = self.lancer('pousser', '--env', 'perf')
         self.assertNotEqual(sortie.returncode, 0)
-        self.assertNotIn(MOT_DE_PASSE, sortie.stdout + sortie.stderr)
+        self.assertNotIn(MOT_DE_PASSE_ADDONS, sortie.stdout + sortie.stderr)
         self.assertNotIn('token-scalingo', sortie.stdout + sortie.stderr)
+
+    def base_pg_avec_mot_de_passe_distinct(self):
+        self.plateforme.apps['pass-emploi-api-perf']['variables']['SCALINGO_POSTGRESQL_URL'] = (
+            f'postgres://pa_back_perf:{MOT_DE_PASSE_APP_PG}@pg.exemple:30001/pa_back_perf?sslmode=prefer')
+
+    def test_pousse_l_utilisateur_de_supervision_pg_pas_celui_de_l_app(self):
+        self.base_pg_avec_mot_de_passe_distinct()
+        sortie = self.lancer('pousser', '--env', 'perf')
+        self.assertEqual(sortie.returncode, 0, sortie.stderr)
+        variables = self.plateforme.corps_envoyes['postgresql-api-perf']['inputs']['postgresql-postgresql/metrics']['vars']
+        self.assertEqual(variables['username'], 'supervision_elastic')
+        self.assertEqual(variables['password'], MOT_DE_PASSE_SUPERVISION_PG)
+        self.assertEqual(variables['hosts'], ['postgres://pg.exemple:30001/pa_back_perf?sslmode=verify-full&sslrootcert=/app/certs/postgresql-ca.pem'])
+        sql = [c for n, c in self.plateforme.corps_envoyes.items() if c.get('package', {}).get('name') == 'sql']
+        self.assertTrue(sql)
+        for corps in sql:
+            hote = corps['inputs']['sql-sql/metrics']['streams']['sql.sql']['vars']['hosts'][0]
+            self.assertTrue(hote.startswith(f"postgres://supervision_elastic:{quote(MOT_DE_PASSE_SUPERVISION_PG, safe='')}@pg.exemple:30001/pa_back_perf?"), hote)
+        tout = json.dumps(self.plateforme.corps_envoyes)
+        self.assertNotIn(MOT_DE_PASSE_APP_PG, tout)
+        self.assertNotIn(quote(MOT_DE_PASSE_APP_PG, safe=''), tout)
+        self.assertNotIn('pa_back_perf:', tout)
+
+    def test_arrete_sans_mot_de_passe_de_supervision_pg(self):
+        sortie = self.lancer('pousser', '--env', 'perf', sans=('SUPERVISION_PG_MOT_DE_PASSE',))
+        self.assertNotEqual(sortie.returncode, 0)
+        self.assertIn('SUPERVISION_PG_MOT_DE_PASSE', sortie.stderr)
+        self.assertNotIn('Traceback', sortie.stderr)
+        self.assertEqual(self.ecritures('PUT') + self.ecritures('POST'), [])
+        self.assertEqual(self.plateforme.appels, [])
+
+    def test_mot_de_passe_de_supervision_pg_jamais_affiche(self):
+        self.base_pg_avec_mot_de_passe_distinct()
+        for refus in (False, True):
+            self.plateforme.refus_fleet = refus
+            sortie = self.lancer('pousser', '--env', 'perf')
+            affichage = sortie.stdout + sortie.stderr
+            for secret in (MOT_DE_PASSE_SUPERVISION_PG, quote(MOT_DE_PASSE_SUPERVISION_PG, safe=''), MOT_DE_PASSE_APP_PG):
+                self.assertNotIn(secret, affichage)
+        self.assertNotEqual(sortie.returncode, 0)
 
     def test_verifier_ignore_les_reglages_d_un_flux_desactive(self):
         self.lancer('pousser', '--env', 'perf')
@@ -129,11 +172,11 @@ class TestPousserIntegrations(unittest.TestCase):
         self.pousse_sans_connect(self.lancer('pousser', '--env', 'perf'))
 
     def test_schema_inattendu_isole_la_base(self):
-        self.redis_connect(f'http://user:{MOT_DE_PASSE}@redis-connect.exemple:30003')
+        self.redis_connect(f'http://user:{MOT_DE_PASSE_ADDONS}@redis-connect.exemple:30003')
         self.pousse_sans_connect(self.lancer('pousser', '--env', 'perf'))
 
     def test_rediss_accepte(self):
-        self.redis_connect(f'rediss://user:{MOT_DE_PASSE}@redis-connect.exemple:30003')
+        self.redis_connect(f'rediss://user:{MOT_DE_PASSE_ADDONS}@redis-connect.exemple:30003')
         self.assertEqual(self.lancer('pousser', '--env', 'perf').returncode, 0)
         self.assertIn('redis-connect-perf', self.ecritures('POST'))
 
@@ -199,9 +242,9 @@ class TestMasquage(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('generer_integrations', SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        module.SECRETS.add(MOT_DE_PASSE)
-        erreur = urllib.error.HTTPError('http://fleet', 400, 'Bad Request', {}, io.BytesIO(('x' * 495 + MOT_DE_PASSE).encode()))
-        self.assertNotIn(MOT_DE_PASSE[:5], module.masquer(module.detail(erreur)))
+        module.SECRETS.add(MOT_DE_PASSE_ADDONS)
+        erreur = urllib.error.HTTPError('http://fleet', 400, 'Bad Request', {}, io.BytesIO(('x' * 495 + MOT_DE_PASSE_ADDONS).encode()))
+        self.assertNotIn(MOT_DE_PASSE_ADDONS[:5], module.masquer(module.detail(erreur)))
 
 if __name__ == '__main__':
     unittest.main()

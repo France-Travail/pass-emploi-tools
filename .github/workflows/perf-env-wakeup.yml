@@ -30,8 +30,8 @@ concurrency:
 env:
   SCALINGO_REGION: osc-secnum-fr1
   # Les workers démarrent avant les web : le process Logstash vide le Redis que l'ingest remplit.
-  APPS_WORKER: pass-emploi-logstash-process-perf
-  APPS_WEB: pass-emploi-connect-perf pass-emploi-api-perf mock-externes-perf pass-emploi-logstash-perf pass-emploi-elastic-agent-perf
+  APPS_WORKER: pass-emploi-logstash-process-perf pass-emploi-elastic-agent-perf
+  APPS_WEB: pass-emploi-connect-perf pass-emploi-api-perf mock-externes-perf pass-emploi-logstash-perf
 
 jobs:
   approbation:

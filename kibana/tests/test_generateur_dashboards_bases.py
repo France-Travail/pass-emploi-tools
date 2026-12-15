@@ -26,6 +26,24 @@ class TestGenerateurDashboardsBases(unittest.TestCase):
             with self.subTest(interdit):
                 self.assertNotIn(interdit, contenu)
 
+    def test_plus_aucun_panneau_sur_postgresql_activity(self):
+        contenu = open(VERSIONNE).read()
+        self.assertNotIn('metrics-postgresql.activity', contenu)
+        self.assertNotIn('postgresql.activity', contenu)
+
+    def test_sessions_par_etat_lues_dans_la_collecte_de_la_base(self):
+        requetes = []
+        for ligne in open(VERSIONNE):
+            for panneau in json.loads(json.loads(ligne)['attributes']['panelsJSON']):
+                attributs = panneau['embeddableConfig'].get('attributes', {})
+                if attributs.get('title') == "Connexions en train d'exécuter une requête":
+                    requetes.append(attributs['state']['query']['esql'])
+        self.assertEqual(len(requetes), 1)
+        self.assertEqual(requetes[0], (
+            'FROM metrics-sql.postgresql_sessions-*\n'
+            '| WHERE MV_CONTAINS(?base, labels.base) AND sql.metrics.etat IN ("active", "idle in transaction")\n'
+            '| STATS connexions = MAX(sql.metrics.nombre) BY tranche = BUCKET(@timestamp, 50, ?_tstart, ?_tend), sql.metrics.etat'))
+
     def test_selecteurs_identiques_aux_labels_des_integrations_generees(self):
         noms = {'postgresql': set(), 'redis': set()}
         dossier = os.path.join(SUPERVISION, 'agents', 'generated')

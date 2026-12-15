@@ -1,0 +1,79 @@
+{
+  "_id": "b72bc019-7b7e-414d-9e11-cedbb8dc7f63",
+  "_question": "Le code d'une fonction de supervision a-t-il changé ?",
+  "_message": {
+    "titre": "**Fonction de supervision modifiée — prod** — le code d'une fonction de `supervision` de la base de l'api a changé.",
+    "gravite": "avertissement",
+    "sections": [
+      {
+        "titre": "À vérifier",
+        "lignes": [
+          "1. Une release de l'api a-t-elle touché `supervision` : sa migration doit porter le changement ; la relire, la fonction ne doit renvoyer ni donnée des tables ni valeur des requêtes",
+          "2. Sans release : la fonction a été modifiée à la main sur la base ; chercher qui, et remettre le code de la dernière migration de l'api"
+        ]
+      }
+    ],
+    "liens": {
+      "Documentation": [
+        {
+          "nom": "Alertes de sécurité",
+          "url": "https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md"
+        }
+      ]
+    },
+    "resultat": {
+      "ligne": "`{0}` : {1} empreintes, la nouvelle relevée à {2}",
+      "vide": "Plus qu'une empreinte par fonction à la relecture : l'ancienne est peut-être sortie des 2 h."
+    }
+  },
+  "name": "Pass Emploi - Prod - Fonction de supervision de la base de l'api modifiée",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "tags": [
+    "high",
+    "prod",
+    "securite",
+    "postgresql"
+  ],
+  "artifacts": {
+    "investigation_guide": {
+      "blob": "## Ce que signale l'alerte\n\nUne fonction de `supervision`, celles qu'exécute `supervision_elastic`, le lecteur de la base de l'api de prod, a deux empreintes de son code (`md5`) sur les 2 dernières heures, soit deux relevés horaires : son code a changé. Attendu après une release de l'api qui touche `supervision`. Une fonction ajoutée ou retirée ne la déclenche pas.\n\n## À vérifier\n\n1. Une release de l'api a-t-elle touché `supervision` : sa migration doit porter le changement ; la relire, la fonction ne doit renvoyer ni donnée des tables ni valeur des requêtes\n2. Sans release : la fonction a été modifiée à la main sur la base ; chercher qui, et remettre le code de la dernière migration de l'api\n\n## Documentation\n\n- [Alertes de sécurité](https://github.com/France-Travail/pass-emploi-tools/blob/master/docs/observabilite/alertes-securite.md)\n"
+    },
+    "dashboards": []
+  },
+  "schedule": {
+    "interval": "15m"
+  },
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": "FROM metrics-sql.postgresql_droits_lecteur-*\n| WHERE labels.base == \"postgresql-api-prod\" AND sql.metrics.type == \"empreinte\"\n| STATS relevee_a = MIN(@timestamp) BY sql.metrics.objet, sql.metrics.detail\n| STATS empreintes = COUNT(*), nouvelle_empreinte = MAX(relevee_a) BY sql.metrics.objet\n| WHERE empreintes > 1\n| KEEP sql.metrics.objet, empreintes, nouvelle_empreinte"
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 2,
+    "timeWindowUnit": "h",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 100,
+    "groupBy": "all"
+  },
+  "actions": [
+    {
+      "id": "system-connector-.workflows",
+      "params": {
+        "subAction": "run",
+        "subActionParams": {
+          "workflowId": "tchap-monitoring-securite",
+          "summaryMode": true,
+          "alertStates": {
+            "new": true,
+            "ongoing": false,
+            "recovered": false
+          }
+        }
+      }
+    }
+  ]
+}

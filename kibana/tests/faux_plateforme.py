@@ -19,21 +19,22 @@ def comme_stocke_par_fleet(integration):
 class Plateforme:
     """Faux Scalingo (API, auth, API des bases) et faux Fleet, sur un seul port local."""
 
-    def __init__(self, mot_de_passe='s3cr3t-test'):
+    def __init__(self, mot_de_passe_addons):
         self.appels = []
         self.integrations = []
+        self.corps_envoyes = {}
         self.refus_fleet = False
         self.compte = 'pass-emploi-tech'
         self.apps = {
             'pass-emploi-api-perf': {
                 'addons': [{'id': 'ad-pg', 'addon_provider': {'id': 'postgresql'}, 'plan': {'name': 'postgresql-starter-512'}},
                            {'id': 'ad-redis-api', 'addon_provider': {'id': 'redis'}, 'plan': {'name': 'redis-starter-256'}}],
-                'variables': {'SCALINGO_POSTGRESQL_URL': f'postgres://pa_back_perf:{mot_de_passe}@pg.exemple:30001/pa_back_perf?sslmode=prefer',
-                              'SCALINGO_REDIS_URL': f'redis://user:{mot_de_passe}@redis-api.exemple:30002'},
+                'variables': {'SCALINGO_POSTGRESQL_URL': f'postgres://pa_back_perf:{mot_de_passe_addons}@pg.exemple:30001/pa_back_perf?sslmode=prefer',
+                              'SCALINGO_REDIS_URL': f'redis://user:{mot_de_passe_addons}@redis-api.exemple:30002'},
             },
             'pass-emploi-connect-perf': {
                 'addons': [{'id': 'ad-redis-connect', 'addon_provider': {'id': 'redis'}, 'plan': {'name': 'redis-starter-256'}}],
-                'variables': {'SCALINGO_REDIS_URL': f'redis://user:{mot_de_passe}@redis-connect.exemple:30003'},
+                'variables': {'SCALINGO_REDIS_URL': f'redis://user:{mot_de_passe_addons}@redis-connect.exemple:30003'},
             },
         }
         self.force_tls = {'ad-redis-api': False, 'ad-redis-connect': False, 'ad-pg': False}
@@ -93,6 +94,7 @@ class Plateforme:
                 if chemin == '/api/fleet/package_policies':
                     corps = self.corps()
                     plateforme.appels.append(('POST', chemin, corps['name']))
+                    plateforme.corps_envoyes[corps['name']] = json.loads(json.dumps(corps))
                     if plateforme.refus_fleet:
                         return self.repondre(400, {'message': 'refus : ' + json.dumps(corps)})
                     if self.refus_comme_fleet(corps):
@@ -106,6 +108,7 @@ class Plateforme:
                 if m := re.fullmatch(r'/api/fleet/package_policies/([^/]+)', chemin):
                     corps = self.corps()
                     plateforme.appels.append(('PUT', chemin, corps['name']))
+                    plateforme.corps_envoyes[corps['name']] = json.loads(json.dumps(corps))
                     if plateforme.refus_fleet:
                         return self.repondre(400, {'message': 'refus : ' + json.dumps(corps)})
                     if self.refus_comme_fleet(corps):

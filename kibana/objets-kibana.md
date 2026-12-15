@@ -29,6 +29,19 @@ le nom de la base (`…-perf`) ou de l'agent (`…-elastic-agent-perf-…`). Un 
 qui change d'adresse, ou la perf, se règle en modifiant ces requêtes dans Kibana,
 puis en réexportant le fichier.
 
+Les dashboards des bases sont générés par `dashboards/generer-dashboards-bases.py` (`python3 -I`, mode d'emploi en
+tête du script). Avant de changer ce qui alimente le dashboard PostgreSQL (utilisateur de l'agent, requêtes de
+collecte), relever les données de chaque panneau, puis recommencer après et comparer :
+
+```bash
+export ES_URL=… ES_API_KEY=…   # clé en lecture
+python3 -I kibana/dashboards/controler-dashboards-bases.py releve --base postgresql-api-prod --depuis <ISO> --jusqu-a <ISO> > avant.json
+python3 -I kibana/dashboards/controler-dashboards-bases.py comparer avant.json apres.json   # code 1 : panneau vidé, colonnes changées, en erreur, ou en erreur dans avant.json, « Erreurs de collecte » non vide après
+python3 -I kibana/dashboards/controler-dashboards-bases.py comparer avant.json apres.json --colonne-renommee postgresql.activity.state=sql.metrics.etat
+```
+
+Les deux relevés se font sur une fenêtre de même durée, `releve` avertit sur stderr si des panneaux sont en erreur (un relevé « avant » en erreur est à refaire : `comparer` échoue) ; les panneaux vides des deux côtés sont listés sans faire échouer la comparaison. Le panneau « Erreurs de collecte » doit être vide après, même s'il ne l'était pas avant : `comparer` affiche ses lignes avant et après. `--colonne-renommee ANCIENNE=NOUVELLE`, répétable, annonce une colonne renommée par le changement : un panneau dont les colonnes ne diffèrent que de ce renommage n'est pas une régression, et chaque renommage appliqué est affiché.
+
 ## Sessions Discover
 
 Chaque session est le lien « À vérifier » d'une alerte : elle ouvre directement

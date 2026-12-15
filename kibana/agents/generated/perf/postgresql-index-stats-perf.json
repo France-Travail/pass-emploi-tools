@@ -17,7 +17,7 @@
             "merge_results": false,
             "period": "10m",
             "processors": "- add_fields:\n    target: labels\n    fields:\n      base: postgresql-api-perf\n",
-            "sql_queries": "- query: |\n    select\n      s.schemaname as schema,\n      s.relname as \"table\",\n      s.indexrelname as index,\n      s.idx_scan,\n      s.idx_tup_read,\n      s.idx_tup_fetch,\n      pg_relation_size(s.indexrelid) as taille_octets,\n      pg_table_size(s.relid) as taille_table_octets,\n      (select t.n_live_tup from pg_stat_user_tables t where t.relid = s.relid) as lignes_table,\n      (i.indisprimary or i.indisunique\n        or exists (select 1 from pg_constraint c where c.conindid = s.indexrelid)) as contrainte,\n      coalesce((select stats_reset from pg_stat_database where datname = current_database())::text, 'jamais') as stats_reset\n    from pg_stat_user_indexes s\n    join pg_index i on i.indexrelid = s.indexrelid\n    where s.schemaname not in ('tiger', 'tiger_data', 'topology');\n  response_format: table\n",
+            "sql_queries": "- query: |\n    select * from supervision.index_stats();\n  response_format: table\n",
             "ssl": ""
           }
         }

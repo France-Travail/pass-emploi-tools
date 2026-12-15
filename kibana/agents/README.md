@@ -13,8 +13,8 @@ pass-emploi-elastic-agent-perf   ← cette app (1 seule instance)
         ├── Intégration Redis → Redis Logstash (redis-logstash-<env>)
         ├── Intégration Redis → Redis de l'api (redis-api-prod : info, keyspace, key sur les files Bull)
         ├── Intégration Redis → Redis de connect (redis-connect-prod : info, keyspace)
-        ├── Intégration PostgreSQL → base de l'api (postgresql-api-prod : database, activity, bgwriter)
-        ├── SQL Input ×6 → statistiques des requêtes, des index, des tables, et verrous de la base de l'api
+        ├── Intégration PostgreSQL → base de l'api (postgresql-api-prod : database, bgwriter)
+        ├── SQL Input ×8 → statistiques des requêtes, des index, des tables, sessions, verrous et droits du lecteur de la base de l'api
         ├── Intégration Custom API (CEL) → API Scalingo /stats (mémoire des conteneurs)
         └── Intégration Custom API (CEL) → API des bases Scalingo /metrics (instances des bases)
 ```
@@ -25,30 +25,35 @@ Les intégrations des bases (Redis, PostgreSQL, SQL Input, métriques des
 instances) sont **générées** : ne pas les modifier dans Fleet, sinon la
 prochaine poussée écrase la modification et « verifier » la signale.
 
-| Je veux…                                                      | Je fais…                                                                                                                                       |
-|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| superviser une base de plus                                   | une entrée dans [`bases.json`](bases.json) (`postgresql`, `redis`, ou `redis-bull` pour un Redis avec les files Bull), puis générer et pousser |
-| changer une requête SQL, un programme CEL, un réglage         | le fichier dans `integrations/`, [`requetes-sql.json`](requetes-sql.json) ou `modeles/`, puis générer et pousser                               |
-| réparer la collecte après un mot de passe changé par Scalingo | pousser, sans rien modifier                                                                                                                    |
-| savoir si Fleet a divergé du repo                             | vérifier                                                                                                                                       |
+| Je veux…                                                                                    | Je fais…                                                                                                                                       |
+|---------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| superviser une base de plus                                                                 | une entrée dans [`bases.json`](bases.json) (`postgresql`, `redis`, ou `redis-bull` pour un Redis avec les files Bull), puis générer et pousser |
+| changer une requête SQL, un programme CEL, un réglage                                       | le fichier dans `integrations/`, [`requetes-sql.json`](requetes-sql.json) ou `modeles/`, puis générer et pousser                               |
+| réparer la collecte Redis après un mot de passe changé par Scalingo                         | pousser, sans rien modifier                                                                                                                    |
+| réparer la collecte PostgreSQL après un changement du mot de passe de `supervision_elastic` | pousser, avec `SUPERVISION_PG_MOT_DE_PASSE`                                                                                                    |
+| savoir si Fleet a divergé du repo                                                           | vérifier                                                                                                                                       |
 
 ```bash
 cd kibana/agents
 python3 -I generer-integrations.py                      # génère generated/<env>/, sans réseau ni secret
-python3 -I generer-integrations.py pousser --env perf   # FLEET_SCALINGO_API_TOKEN, KIBANA_URL, ES_API_KEY (écriture Fleet)
+python3 -I generer-integrations.py pousser --env perf   # FLEET_SCALINGO_API_TOKEN, SUPERVISION_PG_MOT_DE_PASSE, KIBANA_URL, ES_API_KEY (écriture Fleet)
 python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY (lecture)
 ```
 
 - **Générer** écrit un fichier par intégration dans `generated/<env>/`, à
   commiter ; les repères `@@…@@` (hôtes, mots de passe, identifiants d'addon,
   quotas des plans, date de l'autorité) y restent.
-- **Pousser** lit dans Scalingo l'hôte, le port, l'utilisateur et le mot de
-  passe de chaque base (`SCALINGO_POSTGRESQL_URL`, `SCALINGO_REDIS_URL` de
-  l'app), son addon, son plan, son réglage *Force TLS* et la date de l'autorité
-  de certification, remplit les repères à la volée et crée ou met à jour chaque
-  intégration par son nom. Les mots de passe vont dans les secrets Fleet ; rien
-  de secret n'est écrit ni affiché. Une base illisible dans Scalingo est
-  signalée et sautée, les autres sont poussées. **Rien n'est jamais supprimé.**
+- **Pousser** lit dans Scalingo l'hôte, le port et le nom de la base PostgreSQL
+  (`SCALINGO_POSTGRESQL_URL` de l'app), l'hôte, le port et le mot de passe de
+  chaque Redis (`SCALINGO_REDIS_URL`), son addon, son plan, son réglage
+  *Force TLS* et la date de l'autorité de certification, remplit les repères à
+  la volée et crée ou met à jour chaque intégration par son nom. La base
+  PostgreSQL est lue avec le rôle en lecture seule `supervision_elastic`,
+  jamais avec l'utilisateur de l'app : son mot de passe n'est pas dans
+  Scalingo, il vient de `SUPERVISION_PG_MOT_DE_PASSE`. Les mots de passe vont
+  dans les secrets Fleet ; rien de secret n'est écrit ni affiché. Une base
+  illisible dans Scalingo est signalée et sautée, les autres sont poussées.
+  **Rien n'est jamais supprimé.**
 - **Vérifier** compare Fleet aux fichiers générés, policy de rattachement
   comprise, et liste, sans échouer, les intégrations de la policy que le script
   ne gère pas (stack d'observabilité : Redis de Logstash, mémoire des
@@ -59,10 +64,16 @@ python3 -I generer-integrations.py verifier --env prod  # KIBANA_URL, ES_API_KEY
 Clés :
 
 - `FLEET_SCALINGO_API_TOKEN` : le jeton `fleet-supervision` du compte technique
-  `pass-emploi-tech`, Bitwarden « API Token Scalingo pour Fleet ». La poussée lit Scalingo avec lui et l'écrit
-  dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
+  `pass-emploi-tech`, Bitwarden « API Token Scalingo pour Fleet ». La poussée
+  lit Scalingo avec lui et l'écrit dans Fleet pour les métriques des bases. Elle refuse de tourner, sans rien
   écrire, si le jeton appartient à un autre compte : un jeton personnel dans
   Fleet arrête la supervision quand son compte s'en va ;
+- `SUPERVISION_PG_MOT_DE_PASSE` : le mot de passe de `supervision_elastic` pour
+  l'environnement poussé, Bitwarden « PostgreSQL pass-emploi-api-<env> - User
+  supervision pour Fleet ».
+  Une valeur à la fois, donc une poussée par environnement. Requis seulement
+  si l'environnement a une base `postgresql` dans `bases.json` ; absent, la
+  poussée s'arrête avant toute lecture de Scalingo et toute écriture ;
 - `ES_API_KEY` : une clé qui peut écrire dans Fleet (`feature_fleet.all`,
   `feature_fleetv2.all`) pour pousser, en lecture suffit pour vérifier.
 
@@ -86,18 +97,25 @@ Choix portés par les modèles (`modeles/`), à ne pas défaire :
 
 ## PostgreSQL et statistiques SQL
 
-Une intégration PostgreSQL et six SQL Input, toutes sur la même URL et le même
-utilisateur :
+Une intégration PostgreSQL et huit SQL Input, toutes sur la même URL et le même
+utilisateur, `supervision_elastic`. Chaque SQL Input appelle une fonction du
+schéma `supervision` de la base de l'api (`select * from supervision.<fonction>();`) : le texte des requêtes
+SQL vit dans l'api, les fichiers d'ici ne portent que l'appel. Seule exception,
+`postgresql-droits-lecteur-<env>` : le contrôle des droits n'appartient pas au
+contrôlé. Si les colonnes d'une fonction changent, répercuter dans
+[`verifier.sh`](integrations/postgresql/verifier.sh) et dans les dashboards.
 
 | Intégration                      | Package    | Dataset                                                 | Réglages                                                                                                                                                                                                            |
 |----------------------------------|------------|---------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `postgresql-api-<env>`           | PostgreSQL | `postgresql.database`, `.activity`, `.bgwriter` (1 min) | **`statement` désactivé** : une ligne par requête suivie à chaque relevé (≈ 5 000 en prod) ; les requêtes passent par le SQL Input, limité au top 200 ×2. Logs désactivés : pas de fichier de log dans le conteneur |
-| `postgresql-statements-<env>`    | SQL Input  | `sql.postgresql_statements`                             | requête de [`integrations/postgresql/statements.sql`](integrations/postgresql/statements.sql)                                                                                                                       |
-| `postgresql-index-stats-<env>`   | SQL Input  | `sql.postgresql_index_stats`                            | requête de [`integrations/postgresql/index_stats.sql`](integrations/postgresql/index_stats.sql)                                                                                                                     |
-| `postgresql-table-stats-<env>`   | SQL Input  | `sql.postgresql_table_stats`                            | requête de [`integrations/postgresql/table_stats.sql`](integrations/postgresql/table_stats.sql)                                                                                                                     |
-| `postgresql-index-hygiene-<env>` | SQL Input  | `sql.postgresql_index_hygiene`                          | requête de [`integrations/postgresql/index_hygiene.sql`](integrations/postgresql/index_hygiene.sql), *Period* `1h`                                                                                                  |
-| `postgresql-activite-<env>`      | SQL Input  | `sql.postgresql_activite`                               | requête de [`integrations/postgresql/activite.sql`](integrations/postgresql/activite.sql), *Period* `1m`                                                                                                            |
-| `postgresql-verrous-<env>`       | SQL Input  | `sql.postgresql_verrous`                                | requête de [`integrations/postgresql/verrous.sql`](integrations/postgresql/verrous.sql), *Period* `1m` : une ligne par paire session bloquée / session qui bloque, modèle de requête sans valeur |
+| `postgresql-api-<env>`           | PostgreSQL | `postgresql.database`, `.bgwriter` (1 min)              | **`activity` désactivé** : le flux livre le texte brut des requêtes en cours, valeurs comprises ; les sessions par état passent par `postgresql-sessions-<env>`. **`statement` désactivé** : une ligne par requête suivie à chaque relevé (≈ 5 000 en prod) ; les requêtes passent par le SQL Input, limité au top 200 ×2. Logs désactivés : pas de fichier de log dans le conteneur |
+| `postgresql-statements-<env>`    | SQL Input  | `sql.postgresql_statements`                             | appel de `supervision.statements()` ([`integrations/postgresql/statements.sql`](integrations/postgresql/statements.sql))                                                                                                                       |
+| `postgresql-index-stats-<env>`   | SQL Input  | `sql.postgresql_index_stats`                            | appel de `supervision.index_stats()` ([`integrations/postgresql/index_stats.sql`](integrations/postgresql/index_stats.sql))                                                                                                                     |
+| `postgresql-table-stats-<env>`   | SQL Input  | `sql.postgresql_table_stats`                            | appel de `supervision.table_stats()` ([`integrations/postgresql/table_stats.sql`](integrations/postgresql/table_stats.sql))                                                                                                                     |
+| `postgresql-index-hygiene-<env>` | SQL Input  | `sql.postgresql_index_hygiene`                          | appel de `supervision.index_hygiene()` ([`integrations/postgresql/index_hygiene.sql`](integrations/postgresql/index_hygiene.sql)), *Period* `1h`                                                                                                  |
+| `postgresql-activite-<env>`      | SQL Input  | `sql.postgresql_activite`                               | appel de `supervision.activite()` ([`integrations/postgresql/activite.sql`](integrations/postgresql/activite.sql)), *Period* `1m`                                                                                                            |
+| `postgresql-verrous-<env>`       | SQL Input  | `sql.postgresql_verrous`                                | appel de `supervision.verrous()` ([`integrations/postgresql/verrous.sql`](integrations/postgresql/verrous.sql)), *Period* `1m` : une ligne par paire session bloquée / session qui bloque, modèle de requête sans valeur |
+| `postgresql-sessions-<env>`      | SQL Input  | `sql.postgresql_sessions`                               | appel de `supervision.sessions_par_etat()` ([`integrations/postgresql/sessions_par_etat.sql`](integrations/postgresql/sessions_par_etat.sql)), *Period* `1m` : nombre de sessions par état, sans texte de requête (remplace le flux `activity`) |
+| `postgresql-droits-lecteur-<env>` | SQL Input | `sql.postgresql_droits_lecteur`                         | requête SQL lancée par le lecteur lui-même, sans fonction ([`integrations/postgresql/droits_lecteur.sql`](integrations/postgresql/droits_lecteur.sql)), *Period* `1h` : une ligne par droit effectif (`table`, `sequence`, `fonction`, `role`, `attribut`, `CREATE` sur un `schema` ou sur la `base`), l'empreinte (`md5`) de chaque fonction de `supervision` et une ligne `releve`, preuve de vie. Une fonction de l'api se ferait modifier par qui elle contrôle. Objets des extensions exclus (PostGIS : `tiger`, `topology`, `spatial_ref_sys`), sinon l'alerte sonnerait en permanence |
 
 Les SQL Input sont de type **Metrics** : le dataset doit donner
 `metrics-sql.<dataset>-default`, sinon ni rétention ni dashboards. Périodes :

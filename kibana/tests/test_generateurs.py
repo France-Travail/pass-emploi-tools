@@ -119,6 +119,21 @@ class TestCatalogue(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn('A6.json : « _question » attendue', r.stderr)
 
+    def test_commentaire_en_lignes_commencant_par_diese(self):
+        for commentaire in ('# Une phrase sans liste.', ['Une ligne sans dièse']):
+            with self.subTest(commentaire=commentaire), CopieDuRepo() as repo:
+                self.modifier(repo, '2-applicatives', 'A6', lambda r: r.update(_commentaire=commentaire))
+                r = repo.generer_regles()
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn('A6.json : « _commentaire » : une liste de lignes commençant par « # »', r.stderr)
+
+    def test_commentaire_repris_tel_quel_sous_la_question(self):
+        with CopieDuRepo() as repo:
+            self.modifier(repo, '2-applicatives', 'A6', lambda r: r.update(_commentaire=['# Première ligne.', '# Seconde ligne.']))
+            self.assertEqual(repo.generer_regles().returncode, 0)
+            console = open(repo.chemin('rules', 'generated', '2-rules-applicatives.console')).read()
+            self.assertRegex(console, r'# A6 — [^\n]+\?\n# Première ligne\.\n# Seconde ligne\.\n')
+
     def remplacer_l_index_de_a7(self, repo, index):
         def remplacer(regle):
             esql = regle['params']['esqlQuery']['esql']
