@@ -10,9 +10,14 @@ Définis dans `.buildpacks`, dans cet ordre :
 
 ```
 https://github.com/Scalingo/buildpack-jvm-common.git
-https://github.com/France-Travail/elastic-agent-buildpack
-https://github.com/France-Travail/logstash-buildpack
+https://github.com/France-Travail/elastic-agent-buildpack#v1.0.0
+https://github.com/France-Travail/logstash-buildpack#v1.0.0
 ```
+
+Les buildpacks de France-Travail sont figés sur un tag : une modification poussée sur leur
+`main` ne part en déploiement qu'avec un nouveau tag, référencé ici. Le log de construction
+n'affiche pas la référence, mais Scalingo la respecte (un tag inexistant fait échouer la
+construction au téléchargement du buildpack).
 
 **Java** : Logstash tourne sur le JDK installé par le buildpack JVM de Scalingo (Azul Zulu),
 dont `system.properties` fixe la version majeure. Chaque build prend la dernière version de
