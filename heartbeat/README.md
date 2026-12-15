@@ -32,7 +32,7 @@ Monitors définis dans `heartbeat.template.yml` :
 |---------------------------|-----------------------------------------------------------|
 | `ELASTICSEARCH_HOST`      | Hôte Elasticsearch (Elastic Cloud)                         |
 | `ELASTICSEARCH_API_KEY`   | Clé API d'écriture, au format `id:api_key` (cf. « Clé API ») |
-| `ELASTIC_BEAT_TOOL`       | `heartbeat` : le Beat installé par le buildpack           |
+| `ELASTIC_BEAT_TOOLS`      | `heartbeat` : le ou les Beats installés par le buildpack  |
 | `ELASTIC_BEAT_VERSION`    | Version de Heartbeat, lue à la construction (cf. « Monter de version ») |
 | `API_SERVICE_NAME`        | Nom logique du service API (identifiant + libellé monitor)|
 | `API_URL`                 | URL à surveiller pour l'API                                |
