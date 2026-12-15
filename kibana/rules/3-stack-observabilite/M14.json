@@ -1,7 +1,10 @@
 {
   "_id": "a29dc050-c4f9-43e9-b24f-7843258da060",
   "_question": "Les intégrations Scalingo de l'agent dédié n'arrivent-elles plus à interroger Scalingo ?",
-  "_commentaire": "Seuls tous les relevés en erreur sur 15 min déclenchent : une erreur ponctuelle de l'API Scalingo ne suffit pas. Un agent arrêté, qui ne produit plus aucun relevé, relève de M8a.",
+  "_commentaire": [
+    "# Seuls tous les relevés en erreur sur 15 min déclenchent : une erreur ponctuelle de l'API Scalingo ne suffit pas.",
+    "# Un agent arrêté, qui ne produit plus aucun relevé, relève de M8a."
+  ],
   "_message": {
     "titre": "**Intégrations Scalingo de l'agent dédié — prod** — tous les relevés échouent depuis 15 min : mémoire des conteneurs et métriques des bases ne sont plus collectées.",
     "gravite": "avertissement",

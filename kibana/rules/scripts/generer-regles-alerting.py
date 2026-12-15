@@ -115,6 +115,9 @@ def verifier_questions():
             raise SystemExit(f"{d['_dossier']}/{code}.json : « _question » attendue, une question terminée par « ? »")
         if not isinstance(d.get('_gravite', ''), str):
             raise SystemExit(f"{d['_dossier']}/{code}.json : « _gravite » : un texte, ou absente")
+        commentaire = d.get('_commentaire', [])
+        if not isinstance(commentaire, list) or not all(isinstance(l, str) and l.startswith('#') for l in commentaire):
+            raise SystemExit(f"{d['_dossier']}/{code}.json : « _commentaire » : une liste de lignes commençant par « # », ou absent")
 
 
 def verifier_messages():
