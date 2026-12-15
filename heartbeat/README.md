@@ -82,10 +82,12 @@ logs de l'app (« events were dropped ») et déclenche l'alerte M15.
 La version est celle de `ELASTIC_BEAT_VERSION` : la changer ne demande pas de
 commit, seulement un redéploiement. Heartbeat écrit dans le data stream
 `heartbeat-<version>`.
-Comme il ne crée plus son template, ses écritures sont refusées tant que celui
-de la nouvelle version n'existe pas. Le setup doit tourner avec le nouveau
-binaire, donc juste après le déploiement (relevés perdus entre les deux ; M15
-sonne au-delà de 10 min) :
+Heartbeat ne crée pas son template : il faut le créer **avant** de déployer la
+nouvelle version. Sinon, Elasticsearch crée à sa place un index ordinaire
+`heartbeat-<version>` aux types de champs devinés (`text` au lieu de `keyword`),
+qui fait échouer les requêtes sur `heartbeat-*`, alertes de disponibilité
+comprises ; il faut alors créer le template, supprimer cet index
+(`DELETE /heartbeat-<version>`) et laisser le relevé suivant créer le data stream.
 
 1. Créer dans Dev Tools une clé temporaire :
    ```
@@ -101,13 +103,17 @@ sonne au-delà de 10 min) :
      }
    }
    ```
-2. Changer la version et redéployer :
+2. Créer le template avec le binaire de la **nouvelle** version, téléchargé et
+   vérifié dans un conteneur ponctuel (la clé, `<id>:<api_key>`, saisie sans
+   affichage ; `V` est la nouvelle version) :
+   ```
+   read -rs K && scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod run -e "SETUP_API_KEY=$K" -e "V=<version>" -- bash -c 'set -e; a=heartbeat-$V-linux-x86_64; u=https://artifacts.elastic.co/downloads/beats/heartbeat/$a.tar.gz; cd /tmp && curl -fsSLO $u && curl -fsSLO $u.sha512 && sha512sum -c $a.tar.gz.sha512 && tar -xzf $a.tar.gz && cd /app && envsubst < heartbeat.template.yml > /tmp/heartbeat.yml && /tmp/$a/heartbeat setup --index-management -c /tmp/heartbeat.yml --path.home /tmp/$a --path.data /tmp/heartbeat-data -E setup.template.enabled=true -E setup.ilm.enabled=true -E output.elasticsearch.api_key="$SETUP_API_KEY"'; unset K
+   ```
+   Réponse attendue : `Index setup finished.` ; `GET /_index_template/heartbeat-<version>` répond.
+3. Invalider la clé temporaire : `DELETE /_security/api_key` avec `{"name": "heartbeat-setup-temporaire"}`.
+4. Changer la version et redéployer :
    ```
    scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod env-set ELASTIC_BEAT_VERSION=<version>
    scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod integration-link-manual-deploy master
    ```
-3. Aussitôt, dans un conteneur ponctuel (la clé, `<id>:<api_key>`, saisie sans affichage) :
-   ```
-   read -rs K && scalingo --region osc-secnum-fr1 --app pass-emploi-heartbeat-prod run -e "SETUP_API_KEY=$K" -- bash -c 'envsubst < heartbeat.template.yml > /tmp/heartbeat.yml && ./bin/heartbeat setup --index-management -c /tmp/heartbeat.yml --path.data /tmp/heartbeat -E setup.template.enabled=true -E setup.ilm.enabled=true -E output.elasticsearch.api_key="$SETUP_API_KEY"'; unset K
-   ```
-4. Invalider la clé temporaire : `DELETE /_security/api_key` avec `{"name": "heartbeat-setup-temporaire"}`.
+5. Vérifier : `GET /_data_stream/heartbeat-<version>` existe, et les relevés y arrivent.
