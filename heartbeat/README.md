@@ -50,9 +50,11 @@ Monitors définis dans `heartbeat.template.yml` :
 
 ## Clé API
 
-Heartbeat écrit avec sa propre clé, limitée à l'écriture des documents dans
-`heartbeat-*`. Elle ne gère ni template ni ILM (`setup.*.enabled: false`). À créer
-dans Kibana → Dev Tools :
+Heartbeat écrit avec sa propre clé, limitée à `heartbeat-*` : écriture des
+documents, et lecture pour retrouver au démarrage le dernier état de chaque
+moniteur (sans elle, 403 et état perdu à chaque redémarrage). Elle ne gère ni
+template ni ILM (`setup.*.enabled: false`). Bitwarden : « API Key Elastic pour
+Heartbeat - Prod ». À créer dans Kibana → Dev Tools :
 
 ```
 POST /_security/api_key
@@ -61,7 +63,7 @@ POST /_security/api_key
   "role_descriptors": {
     "heartbeat_ecriture": {
       "cluster": ["monitor"],
-      "indices": [{ "names": ["heartbeat-*"], "privileges": ["create_doc", "auto_configure"] }]
+      "indices": [{ "names": ["heartbeat-*"], "privileges": ["create_doc", "auto_configure", "read"] }]
     }
   },
   "metadata": { "app": "pass-emploi-heartbeat-prod" }
