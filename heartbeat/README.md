@@ -44,8 +44,9 @@ Monitors définis dans `heartbeat.template.yml` :
 
 - **Process** : type **`web`** (`Procfile`) — expose un port HTTP (nginx,
   `.buildpacks`) requis par Scalingo pour valider le déploiement.
-- **Buildpacks** (dans l'ordre) : `apt-buildpack` (installe `gettext-base` pour
-  `envsubst`, cf. `Aptfile`) → `heartbeat-buildpack` → `nginx-buildpack`.
+- **Buildpacks** (dans l'ordre) : `apt-buildpack` (installe, cf. `Aptfile`,
+  `gettext-base` pour `envsubst` et le paquet `.deb` officiel de Heartbeat) →
+  `nginx-buildpack`.
 
 ## Clé API
 
@@ -73,8 +74,9 @@ logs de l'app (« events were dropped ») et déclenche l'alerte M15.
 
 ## Monter de version
 
-`HEARTBEAT_VERSION` fixe la version, et Heartbeat écrit dans le data stream
-`heartbeat-<version>`. Comme il ne crée plus son template, une nouvelle version
-doit l'avoir avant le déploiement, sinon ses écritures sont refusées : lancer
-une fois `heartbeat setup --index-management` avec une clé qui a
-`manage_index_templates` et `manage_ilm`, puis déployer.
+La version est celle du paquet dans l'`Aptfile` (la variable `HEARTBEAT_VERSION`
+ne sert plus), et Heartbeat écrit dans le data stream `heartbeat-<version>`.
+Comme il ne crée plus son template, une nouvelle version doit l'avoir avant le
+déploiement, sinon ses écritures sont refusées : lancer une fois
+`heartbeat setup --index-management` avec une clé qui a `manage_index_templates`
+et `manage_ilm`, puis changer l'URL de l'`Aptfile` et déployer.
