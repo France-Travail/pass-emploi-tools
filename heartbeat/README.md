@@ -77,6 +77,11 @@ POST /_security/api_key
 `encoded` (refusée par Heartbeat). Une clé refusée ou révoquée se voit dans les
 logs de l'app (« events were dropped ») et déclenche l'alerte M15.
 
+La clé appartient au compte qui l'a créée et apparaît sous son nom dans la liste
+des clés API. Au départ d'une personne, ne pas invalider ses clés en bloc :
+créer d'abord la remplaçante, la poser dans `ELASTICSEARCH_API_KEY` et
+redémarrer l'app, puis invalider l'ancienne.
+
 ## Monter de version
 
 La version est celle de `ELASTIC_BEAT_VERSION` : la changer ne demande pas de
