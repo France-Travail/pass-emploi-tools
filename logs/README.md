@@ -156,12 +156,44 @@ identique à l'ancienne architecture mono-service.
 | `PROJECT_DIR`       | Sous-dossier du monorepo à builder — toujours `logs` (cf. Déploiement)                   |
 | `LOGSTASH_VERSION`  | Version de Logstash à installer (ex: `9.4.7`)                                            |
 | `ENVIRONMENT`       | Environnement de fallback (`prod`, `staging`, `perf`…) si non détecté via appname        |
-| `ELASTICSEARCH_URL` | URL du cluster Elasticsearch, credentials inclus (ex: `https://user:password@host:port`) |
+| `ELASTICSEARCH_HOST` | Apps de process : URL du cluster Elasticsearch, sans identifiants (`https://host:port`) |
+| `ELASTICSEARCH_API_KEY` | Apps de process : clé API d'écriture, au format `id:api_key` (cf. « Clé API ») |
 | `USER`              | Utilisateur HTTP pour l'authentification du drain Scalingo                               |
 | `PASSWORD`          | Mot de passe HTTP pour l'authentification du drain Scalingo                              |
 | `REDIS_HOST`        | Hôte Redis (ex: `my-redis.scalingo.com`)                                                 |
 | `REDIS_PASSWORD`    | Mot de passe Redis                                                                       |
 | `LS_JAVA_OPTS`      | Options JVM, heap compris (`-Xms256m -Xmx256m` dans un conteneur XL)                     |
+
+Les apps d'ingest n'écrivent pas dans Elasticsearch : elles n'ont besoin ni de
+`ELASTICSEARCH_HOST` ni de `ELASTICSEARCH_API_KEY`.
+
+### Logstash — clé API
+
+Chaque app de process écrit avec sa propre clé, limitée à la création de
+documents dans `logs-*`. Elle ne gère pas les templates (`manage_template =>
+false`) : ce sont ceux d'Elasticsearch qui s'appliquent aux data streams
+`logs-*-*`. Bitwarden : « API Key Elastic pour Logstash process - Prod » (ou
+`Perf`). À créer dans Kibana → Dev Tools, avec `<env>` = `prod` ou `perf` :
+
+```
+POST /_security/api_key
+{
+  "name": "logstash-process-<env>",
+  "role_descriptors": {
+    "logstash_ecriture": {
+      "cluster": ["monitor"],
+      "indices": [{ "names": ["logs-*"], "privileges": ["create_doc", "auto_configure"] }]
+    }
+  },
+  "metadata": { "app": "pass-emploi-logstash-process-<env>" }
+}
+```
+
+`ELASTICSEARCH_API_KEY` vaut `<id>:<api_key>` de la réponse, pas la valeur
+`encoded` (401). Logstash refuse de démarrer si une clé est donnée avec des
+identifiants dans l'URL : `ELASTICSEARCH_HOST` n'en contient pas. Une clé
+refusée se voit dans les logs de l'app (401 ou 403 à chaque lot), puis par les
+alertes M3 (plus de logs) et M7 (accumulation dans Redis).
 
 ### Logstash — configuration optionnelle
 
