@@ -195,6 +195,11 @@ identifiants dans l'URL : `ELASTICSEARCH_HOST` n'en contient pas. Une clé
 refusée se voit dans les logs de l'app (401 ou 403 à chaque lot), puis par les
 alertes M3 (plus de logs) et M7 (accumulation dans Redis).
 
+La clé appartient au compte qui l'a créée et apparaît sous son nom dans la liste
+des clés API. Au départ d'une personne, ne pas invalider ses clés en bloc :
+créer d'abord la remplaçante, la poser dans `ELASTICSEARCH_API_KEY` et
+redémarrer l'app, puis invalider l'ancienne.
+
 ### Logstash — configuration optionnelle
 
 | Variable                      | Défaut | Description                                                                                                                   |
