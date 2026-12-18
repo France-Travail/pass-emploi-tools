@@ -1,0 +1,47 @@
+# Clé API en lecture seule des workflows GitHub qui lisent Elasticsearch et Kibana :
+# verification-supervision-bases.yml (requêtes des dashboards des bases, intégrations
+# Fleet comparées aux fichiers générés) et logstash-perf.yml (rapport du tir).
+#
+# Copier le champ "encoded" de la réponse (les workflows envoient
+# « Authorization: ApiKey <valeur> ») dans le secret ELASTICSEARCH_API_KEY_RESTRICTED_READ_ONLY
+# des environnements GitHub Performance et Performance-taches-auto-planifiees.
+# Bitwarden : « API Key Elastic pour Github ».
+#
+# traces-apm* est limité aux champs que lit le panneau des requêtes SQL du dashboard
+# des bases (generer-dashboards-bases.py, contrôlé par --valider) : élargir la liste
+# si ce panneau lit un champ de plus, sinon la vérification quotidienne échoue.
+#
+# La clé appartient au compte qui la crée : au départ d'une personne, créer d'abord
+# la remplaçante et mettre à jour les deux secrets, puis invalider l'ancienne.
+
+POST /_security/api_key
+{
+  "name": "ci-github-verification-supervision-bases",
+  "role_descriptors": {
+    "lecture": {
+      "indices": [
+        {
+          "names": ["metrics-postgresql.*", "metrics-redis.*", "metrics-sql.postgresql*", "logs-scalingo.database_stats-*"],
+          "privileges": ["read", "view_index_metadata"]
+        },
+        {
+          "names": ["traces-apm*"],
+          "privileges": ["read", "view_index_metadata"],
+          "field_security": { "grant": ["@timestamp", "service.name", "span.name", "span.subtype", "span.duration.us"] }
+        },
+        {
+          "names": ["logs-perf-default", "logs-router-perf-default"],
+          "privileges": ["read", "view_index_metadata"]
+        }
+      ],
+      "applications": [
+        {
+          "application": "kibana-.kibana",
+          "privileges": ["feature_fleet.read", "feature_fleetv2.read"],
+          "resources": ["*"]
+        }
+      ]
+    }
+  },
+  "metadata": { "managed_by": "pass-emploi-tools", "emetteur": "verification-supervision-bases.yml, logstash-perf.yml" }
+}
