@@ -80,7 +80,7 @@ Clés :
 La vérification tourne aussi chaque jour dans GitHub Actions
 (`.github/workflows/verification-supervision-bases.yml`, environnement
 `Performance-taches-auto-planifiees`, réservé à `master` : secret `ELASTICSEARCH_API_KEY_RESTRICTED_READ_ONLY`, variables
-`ES_URL` et `KIBANA_URL`). La clé de ce secret se crée avec [`acces-github.console`](acces-github.console). Après une poussée, la relancer à la main.
+`ES_URL` et `KIBANA_URL`). La clé de ce secret se crée avec [`elasticsearch/acces-github.console`](../../elasticsearch/acces-github.console). Après une poussée, la relancer à la main.
 
 Les intégrations de la stack d'observabilité, elles, restent configurées dans
 Kibana → Fleet (cf. [pilotage](../../docs/observabilite/infra/pilotage.md)).

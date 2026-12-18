@@ -17,6 +17,8 @@ métriques), pas par mode d'ingestion :
 | [`webhooks/`](webhooks/README.md) | ingest pipelines et accès des événements reçus par webhook (Scalingo, Dependabot) |
 | [`tchap-expiration-bot.console`](tchap-expiration-bot.console) | pipeline et modèle de l'index qui range la date d'expiration du bot Tchap |
 
+Les accès qui lisent plusieurs télémétries : [`acces-github.console`](acces-github.console), la clé API en lecture seule des workflows GitHub qui contrôlent la supervision et le tir de Logstash.
+
 > **`logs-apm.error` est dans `logs/`, pas `traces/`**, malgré son origine APM :
 > une erreur est un événement discret (une ligne = un fait), pas une mesure de
 > durée. **`heartbeat` est dans `metriques/`**, bien que classé `logs` par
