@@ -22,7 +22,7 @@
 #   ELASTICSEARCH_API_KEY_RESTRICTED_READ_ONLY
 #                             Clé API en lecture seule (logs-perf-default,
 #                             logs-router-perf-default compris), créée avec
-#                             kibana/agents/cle-lecture-github.console
+#                             kibana/agents/acces-github.console
 #
 # Cible : instance Logstash dédiée perf (pass-emploi-logstash-perf sur Scalingo).
 # Données isolées dans logs-perf-default (appname=*-perf). Le workflow ne
