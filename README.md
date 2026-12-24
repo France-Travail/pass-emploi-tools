@@ -45,3 +45,4 @@ ajout d'une skill : [plugins/README.md](./plugins/README.md).**
 - [Contexte transverse Pass Emploi](./docs/CONTEXTE-TRANSVERSE.md) — architecture, glossaire, conventions
 - [Index des sujets transverses](./docs/SUJETS-TRANSVERSES.md)
 - [Conventions de documentation](./docs/CONVENTIONS-DOC.md)
+- [gcloud sur S3NS](./docs/s3ns-gcloud.md) — connexion à la CLI, lecture des logs du load balancer
